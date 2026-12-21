@@ -719,12 +719,12 @@ export const api = {
     });
     return handleResponse(res);
   },
-  async getAppSettings() {
+  async getAppSettings(): Promise<any> {
     const res = await fetch('/api/app-settings');
     return handleResponse(res);
   },
 
-  async updateAppSettings(payload: Record<string, any>) {
+  async updateAppSettings(payload: Record<string, any>): Promise<any> {
     const res = await fetch('/api/admin/app-settings', {
       method: 'PUT',
       headers: getAuthHeaders(),
@@ -733,7 +733,7 @@ export const api = {
     return handleResponse(res);
   },
 
-  async swapNcToTon(ncAmount: number, userId?: string | number) {
+  async swapNcToTon(ncAmount: number, userId?: string | number): Promise<any> {
     const id = userId || getDetectedUser()?.id;
     const res = await fetch('/api/wallet/swap', {
       method: 'POST',
@@ -743,7 +743,7 @@ export const api = {
     return handleResponse(res);
   },
 
-  async purchaseShopItem(itemId: string, userId?: string | number) {
+  async purchaseShopItem(itemId: string, userId?: string | number): Promise<any> {
     const id = userId || getDetectedUser()?.id;
     const res = await fetch('/api/shop/purchase', {
       method: 'POST',
