@@ -64,6 +64,8 @@ const MUTEX_COOLDOWN_MS = 5000; // Minimum 5-second lock window after ad closes
 class AdService {
   private lastInterstitialProvider: "monetag" | "gigapub" = "gigapub"; // So 1st interstitial is Monetag
   private secondsUntilNextInterstitial: number = INTERSTITIAL_CYCLE_SECONDS;
+  private isAdmin: boolean = false;
+  private interstitialCycleSeconds: number = INTERSTITIAL_CYCLE_SECONDS;
   private isPlayingGame: boolean = false;
   private interstitialQueued: boolean = false;
   private isAdPlaying: boolean = false;
@@ -192,16 +194,39 @@ class AdService {
   }
 
   // --- 60-SECOND INTERSTITIAL TIMEOUT SCHEDULER (Single setTimeout Chain) ---
-  public scheduleNextInterstitial(seconds: number = INTERSTITIAL_CYCLE_SECONDS) {
+  public setIsAdmin(admin: boolean) {
+    this.isAdmin = Boolean(admin);
+    if (this.isAdmin) {
+      if (this.interstitialTimeoutId) {
+        clearTimeout(this.interstitialTimeoutId);
+        this.interstitialTimeoutId = null;
+      }
+      this.interstitialQueued = false;
+      this.secondsUntilNextInterstitial = 9999;
+      this.notify();
+    }
+  }
+
+  public setInterstitialInterval(seconds: number) {
+    const clamped = Math.max(15, Math.min(600, Math.round(Number(seconds) || INTERSTITIAL_CYCLE_SECONDS)));
+    this.interstitialCycleSeconds = clamped;
+    if (!this.isAdmin && !this.isPlayingGame) {
+      this.scheduleNextInterstitial(clamped);
+    }
+  }
+
+  public scheduleNextInterstitial(seconds?: number) {
+    if (this.isAdmin) return;
+    const targetSeconds = seconds ?? this.interstitialCycleSeconds;
     if (this.interstitialTimeoutId) {
       clearTimeout(this.interstitialTimeoutId);
       this.interstitialTimeoutId = null;
     }
 
-    this.secondsUntilNextInterstitial = seconds;
+    this.secondsUntilNextInterstitial = targetSeconds;
     this.notify();
 
-    console.log(`[AdService] Next interstitial scheduled in ${seconds}s`);
+    console.log(`[AdService] Next interstitial scheduled in ${targetSeconds}s`);
 
     this.interstitialTimeoutId = setTimeout(async () => {
       this.interstitialTimeoutId = null;
@@ -222,7 +247,7 @@ class AdService {
       }
 
       await this.triggerAlternatingInterstitial("timer_60s");
-    }, seconds * 1000);
+    }, targetSeconds * 1000);
   }
 
   // Reset 60s interstitial timer (e.g. after manual mission ad is completed)
@@ -464,6 +489,7 @@ class AdService {
 
   // --- APP OPEN INTERSTITIAL (After 3s: ONLY 1 MONETAG) ---
   public async triggerAppOpenInterstitial(): Promise<boolean> {
+    if (this.isAdmin || this.isPlayingGame) return false;
     if (this.appOpenTriggered) return false;
     this.appOpenTriggered = true;
     this.lastInterstitialProvider = "monetag";
@@ -475,12 +501,13 @@ class AdService {
     const res = await this.showMonetagAd("interstitial", "Welcome to NC TONs Mining Rig");
 
     // Strictly wait 60 seconds AFTER the ad closes before showing GIGAPUB
-    this.scheduleNextInterstitial(60);
+    this.scheduleNextInterstitial(this.interstitialCycleSeconds);
     return res;
   }
 
   // --- 1:1 STRICTLY ALTERNATING INTERSTITIAL ENGINE (NO CROSS-FALLBACK) ---
   public async triggerAlternatingInterstitial(reason: string = "timer"): Promise<boolean> {
+    if (this.isAdmin || this.isPlayingGame) return false;
     // If gameplay active, mark queued and abort!
     if (this.isPlayingGame && reason !== "game_end" && reason !== "game_queued") {
       console.log(`[AdService] Interstitial blocked (${reason}): Gameplay active! Queuing ad.`);
@@ -522,7 +549,7 @@ class AdService {
     }
 
     // Schedule next interstitial strictly 60s after ad finishes
-    this.scheduleNextInterstitial(60);
+    this.scheduleNextInterstitial(this.interstitialCycleSeconds);
     return shown;
   }
 
@@ -550,6 +577,12 @@ class AdService {
   }
 
   public onGameEnd(): Promise<boolean> {
+    if (this.isAdmin) {
+      this.isPlayingGame = false;
+      this.interstitialQueued = false;
+      this.notify();
+      return Promise.resolve(false);
+    }
     console.log("[AdService] onGameEnd: Firing post-game interstitial & resetting 60s timer...");
     this.isPlayingGame = false;
     const wasQueued = this.interstitialQueued;
