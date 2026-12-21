@@ -21,7 +21,7 @@ interface Obstacle {
 }
 
 const TOTAL_LANES = 3;
-const GAME_DURATION_SEC = 30;
+const GAME_DURATION_SEC = 40;
 
 export const CarRaceGame: React.FC<CarRaceGameProps> = ({ onBack, onFinished, userId }) => {
   const { haptic } = useTelegram();
