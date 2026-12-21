@@ -121,6 +121,7 @@ export async function getUserProfile(req: Request, res: Response) {
       photoUrl: user.photo_url ? (user.photo_url.startsWith('http') ? user.photo_url : `/api/user/avatar/${user.id.toString()}`) : null,
       minerLevel: user.miner_level || 1,
       tonBalance: user.ton_balance.toString(),
+      minedNcBalance: Number((user as any).mined_nc_balance || 0).toFixed(2),
       ncBalance: user.nc_balance.toString(),
       powerPercentage: user.power_percentage,
       powerCapacityHours: user.power_capacity_hours || 8,
