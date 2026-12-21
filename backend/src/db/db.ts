@@ -139,8 +139,8 @@ const memoryStore = {
       description: 'Subscribe to our official Telegram channel for daily mining codes and updates.',
       category: 'telegram',
       task_type: 'telegram_join',
-      action_url: 'https://t.me/nctons_official',
-      telegram_chat_id: '@nctons_official',
+      action_url: 'https://t.me/deimminingofficial',
+      telegram_chat_id: '@deimminingofficial',
       nc_reward: 500,
       ton_reward: new Decimal('0.000500'),
       target_users: 10000,
@@ -288,18 +288,18 @@ const memoryStore = {
   mandatoryChats: [
     {
       id: 1,
-      chat_id: '@nctons_official',
+      chat_id: '@deimminingofficial',
       title: 'NC TONs Updates',
-      invite_link: 'https://t.me/nctons_official',
+      invite_link: 'https://t.me/deimminingofficial',
       chat_type: 'channel',
       is_active: true,
       created_at: new Date(),
     },
     {
       id: 2,
-      chat_id: '@ncton_officialgroup',
+      chat_id: '@Referralpro_new',
       title: 'NC TONs Official Group',
-      invite_link: 'https://t.me/ncton_officialgroup',
+      invite_link: 'https://t.me/Referralpro_new',
       chat_type: 'group',
       is_active: true,
       created_at: new Date(),
@@ -2010,11 +2010,16 @@ export async function connectDB() {
               is_active BOOLEAN DEFAULT TRUE,
               created_at TIMESTAMP DEFAULT NOW()
           );
-
+          -- Safely migrate legacy mandatory_chats rows in-place (handling unique conflicts)
+          UPDATE mandatory_chats SET chat_id = '@deimminingofficial', invite_link = 'https://t.me/deimminingofficial' WHERE chat_id = '@nctons_official' AND NOT EXISTS (SELECT 1 FROM mandatory_chats WHERE chat_id = '@deimminingofficial');
+          DELETE FROM mandatory_chats WHERE chat_id = '@nctons_official';
+          UPDATE mandatory_chats SET chat_id = '@Referralpro_new', invite_link = 'https://t.me/Referralpro_new' WHERE chat_id = '@ncton_officialgroup' AND NOT EXISTS (SELECT 1 FROM mandatory_chats WHERE chat_id = '@Referralpro_new');
+          DELETE FROM mandatory_chats WHERE chat_id = '@ncton_officialgroup';
+          
           INSERT INTO mandatory_chats (chat_id, title, invite_link, chat_type, is_active)
           VALUES 
-            ('@nctons_official', 'NC TONs Updates', 'https://t.me/nctons_official', 'channel', TRUE),
-            ('@ncton_officialgroup', 'NC TONs Official Group', 'https://t.me/ncton_officialgroup', 'group', TRUE),
+            ('@deimminingofficial', 'NC TONs Updates', 'https://t.me/deimminingofficial', 'channel', TRUE),
+            ('@Referralpro_new', 'NC TONs Official Group', 'https://t.me/Referralpro_new', 'group', TRUE),
             ('@nicecoinpayouts', 'NC PAYOUT AND PROOF', 'https://t.me/nicecoinpayouts', 'channel', TRUE)
           ON CONFLICT (chat_id) DO NOTHING;
 
