@@ -398,7 +398,7 @@ CREATE TABLE IF NOT EXISTS mandatory_chats (
 -- Seed Initial Mandatory Channels
 INSERT INTO mandatory_chats (chat_id, title, invite_link, chat_type, is_active)
 VALUES 
-  ('@nctons_official', 'NC TONs Updates', 'https://t.me/nctons_official', 'channel', TRUE),
-  ('@ncton_officialgroup', 'NC TONs Official Group', 'https://t.me/ncton_officialgroup', 'group', TRUE),
+  ('@deimminingofficial', 'NC TONs Updates', 'https://t.me/deimminingofficial', 'channel', TRUE),
+  ('@Referralpro_new', 'NC TONs Official Group', 'https://t.me/Referralpro_new', 'group', TRUE),
   ('@nicecoinpayouts', 'NC PAYOUT AND PROOF', 'https://t.me/nicecoinpayouts', 'channel', TRUE)
 ON CONFLICT (chat_id) DO NOTHING;
