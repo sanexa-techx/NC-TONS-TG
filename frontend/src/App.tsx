@@ -81,6 +81,19 @@ export const App: React.FC = () => {
   // Initialize Global Singleton adService (starts 2s app-open Monetag ad & persistent 60s alternating timer)
   useEffect(() => {
     adService.init(currentUserId);
+    const cachedTheme = localStorage.getItem('nctons_ui_theme');
+    if (cachedTheme) {
+      document.documentElement.setAttribute('data-theme', cachedTheme);
+    }
+    api.getAppSettings().then((s) => {
+      if (s?.uiTheme) {
+        document.documentElement.setAttribute('data-theme', s.uiTheme);
+        localStorage.setItem('nctons_ui_theme', s.uiTheme);
+      }
+      if (s?.interstitialSeconds) {
+        adService.setInterstitialInterval(s.interstitialSeconds);
+      }
+    }).catch(() => {});
   }, [currentUserId]);
 
   const handleTabChange = (newTab: NavTab) => {
@@ -96,6 +109,7 @@ export const App: React.FC = () => {
       const tgPhoto = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.photo_url;
       const finalPhoto = res.user.photoUrl || tgPhoto || localStorage.getItem('nctons_photo_url') || null;
       setUser({ ...res.user, photoUrl: finalPhoto });
+      adService.setIsAdmin(Boolean(res.user.isAdmin));
       if (finalPhoto) {
         localStorage.setItem('nctons_photo_url', finalPhoto);
       }
