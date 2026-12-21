@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { RewardConfig, Mission } from '../types/index.js';
+import { RewardConfig, Mission, UiTheme } from '../types/index.js';
+import { adService } from '../services/adService.js';
 import { api } from '../services/api.js';
 import {
   Shield,
@@ -22,7 +23,13 @@ import { TonIcon, NcIcon } from '../components/icons/index.js';
 import { AdminPromoManager } from '../components/admin/AdminPromoManager.js';
 
 export const AdminPage: React.FC = () => {
-  const [adminTab, setAdminTab] = useState<'rewards' | 'missions' | 'promos'>('rewards');
+  const [adminTab, setAdminTab] = useState<'rewards' | 'missions' | 'promos' | 'settings'>('settings');
+  const [uiTheme, setUiTheme] = useState<UiTheme>('obsidian');
+  const [adSec, setAdSec] = useState('60');
+  const [minWd, setMinWd] = useState('0.10');
+  const [verifyFee, setVerifyFee] = useState('0.05');
+  const [swapRate, setSwapRate] = useState('10000');
+  const [savingSettings, setSavingSettings] = useState(false);
   const [ratesSubTab, setRatesSubTab] = useState<'all' | 'daily' | 'games' | 'ads' | 'referrals' | 'milestones'>('all');
   const [configs, setConfigs] = useState<RewardConfig[]>([]);
   const [dailyDays, setDailyDays] = useState<
@@ -73,6 +80,16 @@ export const AdminPage: React.FC = () => {
       setStats(statsRes);
       setDailyDays(dailyRes.days || []);
       setMilestones(milesRes.milestones || []);
+      try {
+        const s = await api.getAppSettings();
+        if (s.uiTheme) setUiTheme(s.uiTheme as UiTheme);
+        if (s.interstitialSeconds !== undefined) setAdSec(String(s.interstitialSeconds));
+        if (s.minWithdrawTon !== undefined) setMinWd(String(s.minWithdrawTon));
+        if (s.verifyFeeTon !== undefined) setVerifyFee(String(s.verifyFeeTon));
+        if (s.swapNcPer001Ton !== undefined) setSwapRate(String(s.swapNcPer001Ton));
+      } catch {
+        // Keep defaults if settings fetch fails
+      }
     } catch (err) {
       setFeedback({ type: 'error', text: (err as Error).message || 'Failed to load admin data' });
     } finally {
@@ -278,7 +295,18 @@ export const AdminPage: React.FC = () => {
       )}
 
       {/* Navigation Sub-Tabs */}
-      <div className="w-full grid grid-cols-3 gap-1.5 p-1 bg-slate-950/70 border border-white/10 rounded-xl mb-4">
+      <div className="w-full grid grid-cols-4 gap-1.5 p-1 bg-slate-950/70 border border-white/10 rounded-xl mb-4">
+        <button
+          onClick={() => setAdminTab('settings')}
+          className={`py-2 px-1 text-center rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center space-x-1.5 ${
+            adminTab === 'settings'
+              ? 'bg-blue-600 text-white font-bold shadow-[0_0_12px_rgba(37,99,235,0.5)]'
+              : 'bg-slate-900/60 text-slate-400 border border-white/10 hover:text-white'
+          }`}
+        >
+          <Sliders size={13} />
+          <span>UI &amp; Rules</span>
+        </button>
         <button
           onClick={() => setAdminTab('promos')}
           className={`py-2 px-1 text-center rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center space-x-1.5 ${
@@ -315,6 +343,83 @@ export const AdminPage: React.FC = () => {
           <span>Missions</span>
         </button>
       </div>
+
+      {/* Tab: UI & Rules */}
+      {adminTab === 'settings' && (
+        <div className="w-full space-y-4 mb-4">
+          <div className="obsidian-card rounded-2xl p-4 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-mono text-slate-400 mb-1">Interstitial Ad (sec)</label>
+                <input type="number" min="15" max="600" value={adSec} onChange={(e) => setAdSec(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono text-slate-400 mb-1">Min Withdraw (TON)</label>
+                <input type="number" step="0.01" value={minWd} onChange={(e) => setMinWd(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono text-slate-400 mb-1">Verify Fee (TON)</label>
+                <input type="number" step="0.01" value={verifyFee} onChange={(e) => setVerifyFee(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono text-slate-400 mb-1">NC per 0.01 TON</label>
+                <input type="number" step="100" value={swapRate} onChange={(e) => setSwapRate(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-mono text-slate-400 mb-2">Global UI Theme</label>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(['obsidian', 'frost', 'minimal-dark', 'clay-3d', 'carbon-gold'] as UiTheme[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => {
+                      setUiTheme(t);
+                      document.documentElement.setAttribute('data-theme', t);
+                    }}
+                    className={`py-2 px-1 rounded-lg text-[10px] font-mono font-bold capitalize border transition-all ${
+                      uiTheme === t
+                        ? 'bg-blue-600 border-blue-400 text-white'
+                        : 'bg-slate-900/60 border-white/10 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={savingSettings}
+              onClick={async () => {
+                setSavingSettings(true);
+                try {
+                  const secNum = Number(adSec) || 60;
+                  await api.updateAppSettings({
+                    uiTheme,
+                    interstitialSeconds: secNum,
+                    minWithdrawTon: Number(minWd) || 0.1,
+                    verifyFeeTon: Number(verifyFee) || 0.05,
+                    swapNcPer001Ton: Number(swapRate) || 10000,
+                  });
+                  adService.setInterstitialInterval(secNum);
+                  localStorage.setItem('nctons_ui_theme', uiTheme);
+                  setFeedback({ type: 'success', text: 'Global settings saved live!' });
+                } catch (err) {
+                  setFeedback({ type: 'error', text: (err as Error).message || 'Failed to save settings' });
+                } finally {
+                  setSavingSettings(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-mono font-bold disabled:opacity-50"
+            >
+              {savingSettings ? 'Saving...' : 'Save Global Settings Live'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Tab: Promo Codes */}
       {adminTab === 'promos' && <AdminPromoManager />}

@@ -24,6 +24,10 @@ import {
   updateDailyStreakConfig,
   getReferralMilestones,
   updateReferralMilestone,
+  getPublicAppSettings,
+  saveAdminAppSettings,
+  swapNcToTon,
+  purchaseShopItem,
 } from './controllers/adminController.js';
 import {
   redeemPromo,
@@ -164,6 +168,10 @@ app.get('/api/stats/online', getOnlineStats);
 app.post('/api/stats/ping', pingOnlineStatus);
 
 // Admin Routes (Protected by ADMIN_TELEGRAM_IDS)
+app.get('/api/app-settings', getPublicAppSettings);
+app.put('/api/admin/app-settings', authMiddleware, adminMiddleware, saveAdminAppSettings);
+app.post('/api/wallet/swap', authMiddleware, swapNcToTon);
+app.post('/api/shop/purchase', authMiddleware, purchaseShopItem);
 app.get('/api/admin/config', authMiddleware, adminMiddleware, getRewardConfigs);
 app.put('/api/admin/config', authMiddleware, adminMiddleware, updateRewardConfig);
 app.get('/api/admin/daily-rewards', authMiddleware, adminMiddleware, getDailyStreakConfigs);

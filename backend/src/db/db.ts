@@ -2022,6 +2022,25 @@ export async function connectDB() {
             ('@Referralpro_new', 'NC TONs Official Group', 'https://t.me/Referralpro_new', 'group', TRUE),
             ('@nicecoinpayouts', 'NC PAYOUT AND PROOF', 'https://t.me/nicecoinpayouts', 'channel', TRUE)
           ON CONFLICT (chat_id) DO NOTHING;
+          CREATE TABLE IF NOT EXISTS app_settings (
+              key VARCHAR(64) PRIMARY KEY,
+              value TEXT NOT NULL,
+              updated_at TIMESTAMP DEFAULT NOW()
+          );
+          INSERT INTO app_settings (key, value)
+          VALUES
+            ('ui_theme', 'obsidian'),
+            ('interstitial_seconds', '60'),
+            ('min_withdrawal_ton', '0.10'),
+            ('wallet_verification_fee_ton', '0.05'),
+            ('nc_per_001_ton', '10000')
+          ON CONFLICT (key) DO NOTHING;
+
+          INSERT INTO reward_configs (action_type, display_name, nc_reward, ton_reward)
+          VALUES
+            ('game_archery', 'Arrow Archery', 65, 0.000025),
+            ('game_candy', 'Candy Crush Match-3', 70, 0.000025)
+          ON CONFLICT (action_type) DO NOTHING;
 
           ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS rejection_reason TEXT DEFAULT NULL;
           ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS reviewed_by_admin VARCHAR(64) DEFAULT NULL;

@@ -92,6 +92,23 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
 
   const [claimNotice, setClaimNotice] = useState<string | null>(null);
   const [claimingRewards, setClaimingRewards] = useState(false);
+  const [shopNotice, setShopNotice] = useState<string | null>(null);
+  const [buyingItem, setBuyingItem] = useState<string | null>(null);
+
+  const handleShopBuy = async (itemId: 'refill_nc' | 'boost_2x' | 'capacity_plus4') => {
+    if (buyingItem) return;
+    setBuyingItem(itemId);
+    setShopNotice(null);
+    try {
+      const res = await api.purchaseShopItem(itemId, user?.id);
+      setShopNotice(res.message || 'Activated!');
+      if (onRecharge) onRecharge('nc').catch(() => {});
+    } catch (e: any) {
+      setShopNotice(e?.message || 'Purchase failed');
+    } finally {
+      setBuyingItem(null);
+    }
+  };
 
   const handleClaimRewards = async () => {
     if (claimingRewards) return;
@@ -407,10 +424,10 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
             </div>
             <div className="text-left">
               <div className="text-xs font-bold text-white group-hover:text-blue-300 transition-colors">
-                Arcade Hub (4 Mini-Games)
+                Arcade Hub (6 Full-Screen Games)
               </div>
               <div className="text-[11px] text-slate-400">
-                Color Tube Sort, Memory Matrix &amp; Cyber Car Race
+                Arrow Archery, Candy Crush, Tube Sort &amp; more
               </div>
             </div>
           </div>
@@ -437,7 +454,33 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
           <ArrowRight size={18} className="text-slate-500 group-hover:text-emerald-300 group-hover:translate-x-1 transition-all" />
         </button>
       </div>
-
+        {/* Boost & Recharge Shop */}
+      <div className="w-full p-4 rounded-2xl obsidian-card space-y-2.5 mt-3">
+          <div className="flex items-center justify-between">
+    <span className="text-xs font-black text-white">⚡ Boost &amp; Recharge Shop</span>
+    <span className="text-[10px] font-mono text-slate-400">Cap: {capacityHours}h</span>
+  </div>
+  <div className="grid grid-cols-2 gap-2">
+    <button onClick={() => handleShopBuy('refill_nc')} disabled={buyingItem !== null} className="p-2.5 rounded-xl obsidian-card-sm text-left cursor-pointer hover:border-emerald-400/40 transition">
+      <div className="text-xs font-bold text-white">🔋 100% Refill</div>
+      <div className="text-[10px] font-mono text-emerald-400 font-bold mt-0.5">100 NC</div>
+    </button>
+    <button onClick={() => onRecharge('ad')} className="p-2.5 rounded-xl obsidian-card-sm text-left cursor-pointer hover:border-blue-400/40 transition">
+      <div className="text-xs font-bold text-white">📺 Free Refill</div>
+      <div className="text-[10px] font-mono text-blue-300 font-bold mt-0.5">Watch 1 Ad</div>
+    </button>
+    <button onClick={() => handleShopBuy('boost_2x')} disabled={buyingItem !== null} className="p-2.5 rounded-xl obsidian-card-sm text-left cursor-pointer hover:border-amber-400/40 transition">
+      <div className="text-xs font-bold text-white">🚀 2× Speed</div>
+      <div className="text-[10px] font-mono text-amber-300 font-bold mt-0.5">400 NC</div>
+    </button>
+    <button onClick={() => handleShopBuy('capacity_plus4')} disabled={buyingItem !== null} className="p-2.5 rounded-xl obsidian-card-sm text-left cursor-pointer hover:border-amber-400/40 transition">
+      <div className="text-xs font-bold text-white">⚡ +4h Battery</div>
+      <div className="text-[10px] font-mono text-amber-300 font-bold mt-0.5">600 NC</div>
+    </button>
+  </div>
+  {shopNotice && <div className="text-[11px] font-semibold text-emerald-300">{shopNotice}</div>}
+</div>
+      
       {/* Recharge Modal */}
       <RechargeModal
         isOpen={rechargeOpen}

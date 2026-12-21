@@ -1,3 +1,4 @@
+import { getAppSettings, setAppSettings } from '../services/appSettingsService.js';
 import { Request, Response } from 'express';
 import { prisma, pool, memoryStore } from '../db/db.js';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -393,3 +394,87 @@ export async function updateReferralMilestone(req: Request, res: Response) {
     return res.status(500).json({ error: 'Failed to update referral milestone', message: err.message });
   }
 }
+export async function getPublicAppSettings(_req: Request, res: Response) {
+  try {
+    return res.json(await getAppSettings());
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to load app settings' });
+  }
+}
+
+export async function saveAdminAppSettings(req: Request, res: Response) {
+  try {
+    const { uiTheme, interstitialSeconds, minWithdrawalTon, walletVerificationFeeTon, ncPer001Ton } = req.body || {};
+    const updated = await setAppSettings({ uiTheme, interstitialSeconds, minWithdrawalTon, walletVerificationFeeTon, ncPer001Ton });
+    return res.json({ success: true, settings: updated });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to update app settings' });
+  }
+}
+
+export async function swapNcToTon(req: Request, res: Response) {
+  try {
+    const userId = (req as any).telegramUser?.id?.toString() || req.body?.userId?.toString();
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const ncAmount = Math.floor(Number(req.body?.ncAmount || 0));
+    if (isNaN(ncAmount) || ncAmount < 1000) return res.status(400).json({ error: 'Minimum swap is 1,000 $NC.' });
+    const settings = await getAppSettings();
+    const tonCredit = Number(((ncAmount / settings.ncPer001Ton) * 0.01).toFixed(6));
+    if (tonCredit <= 0) return res.status(400).json({ error: 'Swap amount is too small.' });
+    const userRes = await pool.query('SELECT nc_balance, ton_balance FROM users WHERE id = $1', [userId]);
+    const user = userRes.rows[0];
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const currentNc = parseFloat(user.nc_balance?.toString() || '0');
+    if (currentNc < ncAmount) return res.status(400).json({ error: `Insufficient $NC balance (${Math.floor(currentNc)} NC available).` });
+    const upd = await pool.query(
+      `UPDATE users SET nc_balance = nc_balance - $1, ton_balance = ton_balance + $2, updated_at = NOW() WHERE id = $3 RETURNING nc_balance, ton_balance`,
+      [ncAmount, tonCredit, userId]
+    );
+    const row = upd.rows[0];
+    return res.json({
+      success: true,
+      swappedNc: ncAmount,
+      receivedTon: tonCredit.toFixed(6),
+      newBalances: { nc: row?.nc_balance?.toString() || String(currentNc - ncAmount), ton: row?.ton_balance?.toString() || String(tonCredit) },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Swap failed' });
+  }
+}
+
+export async function purchaseShopItem(req: Request, res: Response) {
+  try {
+    const userId = (req as any).telegramUser?.id?.toString() || req.body?.userId?.toString();
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const itemId = String(req.body?.itemId || '');
+    const catalog: Record<string, { costNc: number; label: string }> = {
+      refill_nc: { costNc: 100, label: '100% Battery Refill' },
+      boost_2x: { costNc: 400, label: '2x Mining Speed Boost' },
+      capacity_plus4: { costNc: 600, label: '+4h Battery Capacity' },
+    };
+    const item = catalog[itemId];
+    if (!item) return res.status(400).json({ error: 'Unknown shop item' });
+    const userRes = await pool.query('SELECT nc_balance FROM users WHERE id = $1', [userId]);
+    const user = userRes.rows[0];
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const currentNc = parseFloat(user.nc_balance?.toString() || '0');
+    if (currentNc < item.costNc) return res.status(400).json({ error: `Need ${item.costNc} $NC for ${item.label}.` });
+    const sql =
+      itemId === 'capacity_plus4'
+        ? `UPDATE users SET nc_balance = nc_balance - $1, power_capacity_hours = LEAST(24, COALESCE(power_capacity_hours, 8) + 4), power_percentage = 100, updated_at = NOW() WHERE id = $2 RETURNING nc_balance, power_percentage, power_capacity_hours`
+        : `UPDATE users SET nc_balance = nc_balance - $1, power_percentage = 100, last_sync_at = NOW(), updated_at = NOW() WHERE id = $2 RETURNING nc_balance, power_percentage, power_capacity_hours`;
+    const upd = await pool.query(sql, [item.costNc, userId]);
+    const row = upd.rows[0];
+    return res.json({
+      success: true,
+      itemId,
+      message: `${item.label} activated!`,
+      newNcBalance: row?.nc_balance?.toString() || String(currentNc - item.costNc),
+      powerPercentage: Number(row?.power_percentage ?? 100),
+      powerCapacityHours: Number(row?.power_capacity_hours ?? 8),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Purchase failed' });
+  }
+}
+

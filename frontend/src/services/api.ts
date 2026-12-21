@@ -220,7 +220,7 @@ export const api = {
 
   // Arcade Mini-Games
   async startGame(
-    gameType: 'game_memory' | 'game_2048' | 'game_carrace' | 'game_tubesort'
+    gameType: 'game_memory' | 'game_2048' | 'game_carrace' | 'game_tubesort' | 'game_archery' | 'game_candy'
   ): Promise<{ sessionId: string }> {
     const res = await fetch('/api/game/start', {
       method: 'POST',
@@ -719,7 +719,41 @@ export const api = {
     });
     return handleResponse(res);
   },
+  async getAppSettings() {
+    const res = await fetch('/api/app-settings');
+    return handleResponse(res);
+  },
 
+  async updateAppSettings(payload: Record<string, any>) {
+    const res = await fetch('/api/admin/app-settings', {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async swapNcToTon(ncAmount: number, userId?: string | number) {
+    const id = userId || getDetectedUser()?.id;
+    const res = await fetch('/api/wallet/swap', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ ncAmount, userId: id }),
+    });
+    return handleResponse(res);
+  },
+
+  async purchaseShopItem(itemId: string, userId?: string | number) {
+    const id = userId || getDetectedUser()?.id;
+    const res = await fetch('/api/shop/purchase', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ itemId, userId: id }),
+    });
+    return handleResponse(res);
+  },
+
+  
   // Mandatory Channel & Group Gatekeeper
   async getMembershipStatus(userId?: string | number): Promise<{ allJoined: boolean; channels: any[] }> {
     const id = userId || getDetectedUser()?.id;

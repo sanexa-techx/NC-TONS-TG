@@ -3,6 +3,7 @@ import { pool } from "../db/db.js";
 import { sendWithdrawalApprovalCard } from "../bot/notifications.js";
 import { syncWithdrawalToNotion } from "../services/notionService.js";
 import { sendAdminWithdrawalCard } from "../services/adminAlert.js";
+import { getAppSettings } from "../services/appSettingsService.js";
 
 const router = Router();
 
@@ -239,12 +240,12 @@ router.get("/verification-status", async (req, res) => {
       process.env.ADMIN_RECEIVER_WALLET ||
       process.env.ADMIN_WALLET_ADDRESS ||
       "UQC7H_l-uAuupnB1tplVxMCKeImLbv1vzJhKnVDDJyg9V97v";
-
+    const liveSettings = await getAppSettings();
     return res.json({
       isVerified: Boolean(user?.is_verified),
       verifiedAt: user?.verified_at || null,
-      feeTon: "0.05",
-      feeNano: "50000000",
+      feeTon: liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, ""),
+      feeNano: String(Math.round(liveSettings.walletVerificationFeeTon * 1e9)), minWithdrawalTon: liveSettings.minWithdrawalTon,
       adminReceiverWallet: adminWallet,
     });
   } catch (err) {
@@ -443,14 +444,18 @@ router.post("/request", async (req, res) => {
         reason: user.ban_reason || "Violation of Fair-Play Security Policy",
       });
     }
-
+    const liveSettings = await getAppSettings();
+    if (parsedAmount < liveSettings.minWithdrawalTon) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: `Minimum withdrawal is ${liveSettings.minWithdrawalTon} TON.` });
+    }
     // Anti-Bot Account Verification Gate (0.05 TON)
-    if (!user.is_verified) {
+    if (!user.is_verified && liveSettings.walletVerificationFeeTon > 0) {
       await client.query("ROLLBACK");
       return res.status(403).json({
         error: "0.05 TON account verification required! Complete one-time anti-bot verification to unlock withdrawals.",
         verificationRequired: true,
-        feeTon: "0.05",
+        feeTon: liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, ""),
       });
     }
 

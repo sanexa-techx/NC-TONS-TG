@@ -24,7 +24,7 @@ export const GameHub: React.FC<GameHubProps> = ({ onSelectGame }) => {
 
         <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-xs shadow-lg">
           <Sparkles size={13} className="text-emerald-400" />
-          <span className="font-mono text-slate-200 font-bold">3 ARENAS ACTIVE</span>
+          <span className="font-mono text-slate-200 font-bold">6 GAMES · FULLSCREEN</span>
         </div>
       </div>
 
@@ -34,6 +34,35 @@ export const GameHub: React.FC<GameHubProps> = ({ onSelectGame }) => {
         <span>
           Server-enforced session verification active. Complete challenges to trigger reward payouts.
         </span>
+      </div>
+
+      {/* NEW GAMES: Arrow Archery & Candy Crush */}
+      <div className="w-full grid grid-cols-2 gap-2.5">
+        <button
+          onClick={() => onSelectGame('game_archery')}
+          className="obsidian-card-sm rounded-2xl p-3.5 text-left border border-amber-400/30 hover:border-amber-400/60 transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xl">🏹</span>
+            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">NEW · HARD</span>
+          </div>
+          <div className="text-xs font-black text-white">Arrow Archery</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">Wind + moving target</div>
+          <div className="text-[10px] font-mono text-emerald-400 font-bold mt-1.5">+65 NC</div>
+        </button>
+
+        <button
+          onClick={() => onSelectGame('game_candy')}
+          className="obsidian-card-sm rounded-2xl p-3.5 text-left border border-blue-400/30 hover:border-blue-400/60 transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xl">🍬</span>
+            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">NEW · HARD</span>
+          </div>
+          <div className="text-xs font-black text-white">Candy Crush</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">7×7 Match-3 · 15 moves</div>
+          <div className="text-[10px] font-mono text-emerald-400 font-bold mt-1.5">+70 NC</div>
+        </button>
       </div>
 
       {/* FEATURED: Dark-Navy Card for "COLOR TUBE SORT" */}

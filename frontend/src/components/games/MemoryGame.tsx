@@ -44,7 +44,7 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({ onBack, onFinished, user
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
   const [moves, setMoves] = useState<number>(0);
   const [matchedPairs, setMatchedPairs] = useState<number>(0);
-  const [timeLeft, setTimeLeft] = useState<number>(45);
+  const [timeLeft, setTimeLeft] = useState<number>(35);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [gameState, setGameState] = useState<'loading' | 'playing' | 'won' | 'lost' | 'submitting'>('loading');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({ onBack, onFinished, user
       setFlippedIndices([]);
       setMoves(0);
       setMatchedPairs(0);
-      setTimeLeft(45);
+      setTimeLeft(35);
       isLockedRef.current = false;
 
       let sid = `memory_${Date.now()}`;

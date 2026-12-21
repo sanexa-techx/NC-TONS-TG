@@ -67,7 +67,7 @@ const LEVELS: string[][][] = [
 ];
 
 // 1-minute (60 seconds) game countdown limit
-const TOTAL_GAME_TIME = 60;
+const TOTAL_GAME_TIME = 45;
 
 export const ColorTubeSort: React.FC<GameProps> = ({
   userId,
