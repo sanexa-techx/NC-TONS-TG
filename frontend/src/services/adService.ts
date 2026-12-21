@@ -407,7 +407,7 @@ class AdService {
   }
 
   // 3. STRICT ADSGRAM EXECUTION (Never calls Monetag or Gigapub)
-  public async showAdsgramAd(
+  public async showAdsgramAd(_type?: any, _label?: string): Promise<boolean> { return this.showGigapubAd("rewarded", _label || "Sponsor Ad"); }async showAdsgramAdDisabled(
     type: AdType = "rewarded",
     rewardText?: string
   ): Promise<boolean> {
