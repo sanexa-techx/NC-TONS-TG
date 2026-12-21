@@ -9,6 +9,7 @@ import { useAdManager } from '../hooks/useAdManager.js';
 import { LegalModal } from '../components/LegalModal.js';
 import WithdrawalLimitsCard from '../components/WithdrawalLimitsCard.js';
 import { WalletVerificationCard } from '../components/WalletVerificationCard.js';
+import { NcTonSwapCard } from '../components/NcTonSwapCard.js';
 
 interface WalletPageProps {
   tonBalance: string;
@@ -35,11 +36,15 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   const [levelStatus, setLevelStatus] = useState<LevelStatusResponse | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null);
   const [isAccountVerified, setIsAccountVerified] = useState<boolean>(false);
+  const [minWithdrawTon, setMinWithdrawTon] = useState<number>(0.1);
+  const [ncPer001Ton, setNcPer001Ton] = useState<number>(10000);
 
   const fetchVerification = useCallback(async () => {
     try {
       const data = await api.getAccountVerificationStatus(userId);
       setIsAccountVerified(Boolean(data.isVerified));
+      if ((data as any).minWithdrawalTon) setMinWithdrawTon(Number((data as any).minWithdrawalTon));
+      api.getAppSettings().then((s) => { if (s?.minWithdrawalTon) setMinWithdrawTon(Number(s.minWithdrawalTon)); if (s?.ncPer001Ton) setNcPer001Ton(Number(s.ncPer001Ton)); }).catch(() => {});
     } catch (e) {
       console.warn('Could not fetch account verification status:', e);
     }
@@ -115,6 +120,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     }
 
     const amountNum = parseFloat(tonAmount);
+    if (amountNum < minWithdrawTon) { setStatusMessage({ type: 'error', text: `Minimum withdrawal is ${minWithdrawTon} TON.` }); return; }
     if (levelStatus && !levelStatus.canWithdrawOverHalfTon && amountNum > 0.5) {
       setStatusMessage({
         type: 'error',
@@ -213,6 +219,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
           <span className="text-lg">💎</span>
         </div>
       </div>
+      <NcTonSwapCard ncPer001Ton={ncPer001Ton} userId={userId} onSwapped={onWithdrawalRequested} />
 
       {/* Withdrawal Form */}
       <div className="w-full obsidian-card p-4 rounded-2xl border border-white/10 shadow-2xl shadow-black/80 mb-6">
@@ -337,7 +344,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-[11px] font-mono text-slate-300 font-semibold uppercase">
-                Amount (Min: 0.01 TON • {levelStatus?.canWithdrawOverHalfTon ? 'Max: Unlimited' : 'Tier 1 Max: 0.5 TON'})
+                Amount (Min: {minWithdrawTon} TON • {levelStatus?.canWithdrawOverHalfTon ? 'Max: Unlimited' : 'Tier 1 Max: 0.5 TON'})
               </label>
               <button
                 type="button"
@@ -351,7 +358,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
               <input
                 type="number"
                 step="0.0001"
-                min="0.01"
+                min={minWithdrawTon}
                 value={tonAmount}
                 onChange={(e) => setTonAmount(e.target.value)}
                 placeholder="0.0500"
