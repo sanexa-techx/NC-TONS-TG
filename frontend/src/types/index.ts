@@ -9,6 +9,7 @@ export interface UserProfile {
   minerLevel?: number;
   tonBalance?: string;
   ncBalance?: string;
+  minedNcBalance?: string;
   powerPercentage?: number;
   powerCapacityHours?: number;
   referralCount?: number;
@@ -19,6 +20,8 @@ export interface MiningState {
   userId: string;
   tonBalance: string;
   ncBalance: string;
+  minedNcBalance?: string;
+  accruedMinedNc?: string;
   powerPercentage: number;
   powerCapacityHours: number;
   tonHashratePerSec: string;
@@ -311,4 +314,12 @@ export interface AppSettings {
   minWithdrawalTon: number;
   walletVerificationFeeTon: number;
   ncPer001Ton: number;
+  verificationReceiverWallet?: string;
+  monetagGateRequired?: number;
+  dailyWithdrawLimit?: number;
+  weeklyWithdrawLimit?: number;
+  tier1MaxTon?: number;
+  reactionChannel?: string;
+  reactionPostId?: string;
+  reactionRewardNc?: number;
 }
