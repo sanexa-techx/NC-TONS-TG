@@ -2,9 +2,9 @@ import crypto from 'crypto';
 import { prisma } from '../db/db.js';
 import { Decimal } from '@prisma/client/runtime/library';
 
-export type ValidGameType = 'game_memory' | 'game_2048' | 'game_carrace' | 'game_tubesort';
+export type ValidGameType = 'game_archery' | 'game_candy' | 'game_memory' | 'game_2048' | 'game_carrace' | 'game_tubesort';
 
-export const VALID_GAME_TYPES: ValidGameType[] = ['game_memory', 'game_2048', 'game_carrace', 'game_tubesort'];
+export const VALID_GAME_TYPES: ValidGameType[] = ['game_archery', 'game_candy', 'game_memory', 'game_2048', 'game_carrace', 'game_tubesort'];
 
 // Anti-cheat minimum time threshold in seconds
 export const TIMING_THRESHOLDS: Record<ValidGameType, number> = {
@@ -12,6 +12,8 @@ export const TIMING_THRESHOLDS: Record<ValidGameType, number> = {
   game_carrace: 28,  // Minimum 28 seconds (rounds last 30s)
   game_2048: 20,     // Minimum 20 seconds
   game_tubesort: 15, // Minimum 15 seconds
+  game_archery: 12,
+  game_candy: 12,
 };
 
 const DEFAULT_REWARDS: Record<ValidGameType, { nc: number; ton: Decimal }> = {
@@ -19,6 +21,8 @@ const DEFAULT_REWARDS: Record<ValidGameType, { nc: number; ton: Decimal }> = {
   game_2048: { nc: 60, ton: new Decimal('0.000020') },
   game_carrace: { nc: 50, ton: new Decimal('0.000025') },
   game_tubesort: { nc: 55, ton: new Decimal('0.000020') },
+  game_archery: { nc: 65, ton: new Decimal('0.000025') },
+  game_candy: { nc: 70, ton: new Decimal('0.000025') },
 };
 
 export class GameService {
