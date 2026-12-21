@@ -295,7 +295,7 @@ export function registerMasterBotHandlers(b: Telegraf) {
         parse_mode: "HTML",
         ...Markup.inlineKeyboard([
           [Markup.button.webApp("Launch NC TONs 🚀", launchUrl)],
-          [Markup.button.url('Official Updates Channel 📢', 'https://t.me/nctons_official')],
+          [Markup.button.url('Official Updates Channel 📢', 'https://t.me/deimminingofficial')],
         ]),
       }
     );
