@@ -5,6 +5,8 @@ import { MemoryGame } from '../components/games/MemoryGame.js';
 import { Game2048 } from '../components/games/Game2048.js';
 import { CarRaceGame } from '../components/games/CarRaceGame.js';
 import { ColorTubeSort } from '../components/games/ColorTubeSort.js';
+import { ArrowArcheryGame } from '../components/games/ArrowArcheryGame.js';
+import { CandyCrushGame } from '../components/games/CandyCrushGame.js';
 import { adService } from '../services/adService.js';
 
 interface GamePageProps {
@@ -15,32 +17,28 @@ interface GamePageProps {
 export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) => {
   const [activeGame, setActiveGame] = useState<ActiveGameType | null>(null);
 
-  // Start Game: Enter game mode (suppresses background 60s auto-interstitial loop)
   const handleSelectGame = (type: ActiveGameType) => {
     adService.setIsPlayingGame(true);
     setActiveGame(type);
   };
 
-  // Finish Game: As soon as the game ends or a level completes, immediately fire queued Interstitial Ad before returning to scoreboard
   const handleLevelFinished = async (ncAwarded: number, tonAwarded: string) => {
     try {
-      console.log('[GamePage] Game finished! Triggering post-game ad via adService.onGameEnd()...');
       await adService.onGameEnd();
     } catch (e) {
-      console.warn('[GamePage] Interstitial ad trigger error:', e);
+      console.warn('[GamePage] Post-game ad error:', e);
     } finally {
       adService.setIsPlayingGame(false);
     }
     onGameFinished(ncAwarded, tonAwarded);
   };
 
-  // Back to Hub: If player was in a game, fire queued/post-game ad and return to hub
   const handleBackToHub = async () => {
     if (activeGame !== null) {
       try {
         await adService.onGameEnd();
       } catch (e) {
-        console.warn('[GamePage] Exit game interstitial error:', e);
+        console.warn('[GamePage] Exit game ad error:', e);
       } finally {
         adService.setIsPlayingGame(false);
         setActiveGame(null);
@@ -51,49 +49,47 @@ export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) =>
     }
   };
 
+  if (activeGame !== null) {
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col overflow-y-auto">
+        {activeGame === 'game_archery' && (
+          <ArrowArcheryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+        )}
+        {activeGame === 'game_candy' && (
+          <CandyCrushGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+        )}
+        {activeGame === 'game_memory' && (
+          <div className="flex-1 flex flex-col items-center justify-center p-3">
+            <MemoryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+          </div>
+        )}
+        {activeGame === 'game_2048' && (
+          <div className="flex-1 flex flex-col items-center justify-center p-3">
+            <Game2048 onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+          </div>
+        )}
+        {activeGame === 'game_carrace' && (
+          <div className="flex-1 flex flex-col items-center justify-center p-3">
+            <CarRaceGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+          </div>
+        )}
+        {activeGame === 'game_tubesort' && (
+          <div className="flex-1 flex flex-col items-center justify-center p-3">
+            <ColorTubeSort
+              onBack={handleBackToHub}
+              onFinished={handleLevelFinished}
+              onGameComplete={() => handleLevelFinished(55, '0.000020')}
+              userId={userId}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center w-full max-w-md mx-auto px-4 pb-24 pt-2">
-      {/* Hub Lobby */}
-      {activeGame === null && (
-        <GameHub onSelectGame={handleSelectGame} />
-      )}
-
-      {/* Memory Matrix */}
-      {activeGame === 'game_memory' && (
-        <MemoryGame
-          onBack={handleBackToHub}
-          onFinished={handleLevelFinished}
-          userId={userId}
-        />
-      )}
-
-      {/* 2048 Crypto Tile */}
-      {activeGame === 'game_2048' && (
-        <Game2048
-          onBack={handleBackToHub}
-          onFinished={handleLevelFinished}
-          userId={userId}
-        />
-      )}
-
-      {/* Cyber Car Race */}
-      {activeGame === 'game_carrace' && (
-        <CarRaceGame
-          onBack={handleBackToHub}
-          onFinished={handleLevelFinished}
-          userId={userId}
-        />
-      )}
-
-      {/* Color Tube Sort */}
-      {activeGame === 'game_tubesort' && (
-        <ColorTubeSort
-          onBack={handleBackToHub}
-          onFinished={handleLevelFinished}
-          onGameComplete={() => handleLevelFinished(55, '0.000020')}
-          userId={userId}
-        />
-      )}
+      <GameHub onSelectGame={handleSelectGame} />
     </div>
   );
 };
