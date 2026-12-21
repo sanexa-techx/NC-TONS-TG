@@ -64,7 +64,7 @@ export interface RewardConfig {
   updatedAt?: string;
 }
 
-export type ActiveGameType = 'game_memory' | 'game_2048' | 'game_carrace' | 'game_tubesort';
+export type ActiveGameType = 'game_memory' | 'game_2048' | 'game_carrace' | 'game_tubesort' | 'game_archery' | 'game_candy';
 
 export interface GameStartResponse {
   sessionId: string;
@@ -302,4 +302,13 @@ export interface AccountVerificationResult {
   message: string;
   isVerified: boolean;
   verifiedAt: string;
+}
+export type UiTheme = 'obsidian' | 'frost' | 'minimal-dark' | 'clay-3d' | 'carbon-gold';
+
+export interface AppSettings {
+  uiTheme: UiTheme;
+  interstitialSeconds: number;
+  minWithdrawalTon: number;
+  walletVerificationFeeTon: number;
+  ncPer001Ton: number;
 }
