@@ -188,7 +188,7 @@ export function registerStartHandler(bot: Telegraf) {
             [
               {
                 text: '📢 Official Channel',
-                url: 'https://t.me/nctons_official',
+                url: 'https://t.me/deimminingofficial',
               },
             ],
           ],
