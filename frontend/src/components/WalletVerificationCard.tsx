@@ -24,6 +24,8 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
   const [isPayingFee, setIsPayingFee] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [feeTon, setFeeTon] = useState<string>('0.05');
+  const [feeNano, setFeeNano] = useState<string>('50000000');
   const [adminWallet, setAdminWallet] = useState<string>(
     (import.meta as any).env?.VITE_ADMIN_RECEIVER_WALLET ||
       'UQC7H_l-uAuupnB1tplVxMCKeImLbv1vzJhKnVDDJyg9V97v'
@@ -38,6 +40,8 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
           if (res.adminReceiverWallet) {
             setAdminWallet(res.adminReceiverWallet);
           }
+          if (res?.feeTon) setFeeTon(String(res.feeTon));
+          if (res?.feeNano) setFeeNano(String(res.feeNano));
           if (res.isVerified && !isVerified) {
             onVerificationSuccess();
           }
@@ -68,18 +72,18 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
     setIsPayingFee(true);
 
     try {
-      // 2. Build 50,000,000 nanotons (0.05 TON) transfer request for TON Connect
+      // 2. Build verification transfer request for TON Connect
       const tx = {
         validUntil: Math.floor(Date.now() / 1000) + 360, // 6 mins validity
         messages: [
           {
             address: adminWallet,
-            amount: '50000000', // 50,000,000 nanotons = 0.05 TON
+            amount: feeNano,
           },
         ],
       };
 
-      console.log('[Verification] Dispatching 0.05 TON tx to:', adminWallet);
+      console.log(`[Verification] Dispatching ${feeTon} TON tx to:`, adminWallet);
       const result = await tonConnectUI.sendTransaction(tx);
 
       if (!result || !result.boc) {
@@ -112,7 +116,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
 
         setSuccessMsg(
           verifyRes.message ||
-            '0.05 TON fee verified! Withdrawal locks have been permanently removed.'
+            `${feeTon} TON fee verified! Withdrawals unlocked.`
         );
         onVerificationSuccess();
       } else {
@@ -127,7 +131,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         msg.includes('cancel') ||
         msg.includes('User declined')
       ) {
-        setErrorMsg('Payment cancelled in wallet. 0.05 TON verification is required to unlock withdrawals.');
+        setErrorMsg(`Payment cancelled. ${feeTon} TON verification is required.`);
       } else {
         setErrorMsg(msg);
       }
@@ -148,11 +152,11 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
           : 'bg-slate-900/80 backdrop-blur-xl border border-white/10 p-3.5 rounded-2xl shadow-lg'
       } ${className}`}
     >
-      {/* Line 1: Title "🛡️ Account Verification" + Badge "0.05 TON" / "✓ Verified" */}
+      {/* Line 1: Title "🛡 Account Verification" + Badge "{feeTon} TON" / "✓ Verified" */}
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
           <ShieldCheck size={16} className={isVerified ? "text-emerald-400" : "text-blue-400"} />
-          <span>🛡️ Account Verification</span>
+          <span>🛡 Account Verification</span>
         </h4>
 
         {isVerified ? (
@@ -163,7 +167,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         ) : (
           <span className="px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 text-[10px] font-bold font-mono flex items-center space-x-1">
             <Lock size={10} className="text-blue-400" />
-            <span>0.05 TON</span>
+            <span>{feeTon} TON</span>
           </span>
         )}
       </div>
@@ -183,7 +187,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         </div>
       )}
 
-      {/* Line 2: Button "💎 Verify Wallet (0.05 TON)" */}
+      {/* Line 2: Button "💎 Verify Wallet ({feeTon} TON)" */}
       {!isVerified && (
         <div className="mt-2.5">
           <button
@@ -200,7 +204,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
             ) : (
               <>
                 <TonIcon className="w-4 h-4 text-blue-200" />
-                <span>💎 Verify Wallet (0.05 TON)</span>
+                <span>💎 Verify Wallet ({feeTon} TON)</span>
               </>
             )}
           </button>
