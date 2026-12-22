@@ -41,14 +41,14 @@ export const NcTonSwapCard: React.FC<NcTonSwapCardProps> = ({ ncPer001Ton, userI
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-black text-white">
           <ArrowLeftRight size={15} className="text-emerald-400" />
-          <span>Swap $NC → $TON (GRAM)</span>
+          <span>Swap Mined $NC → $TON (GRAM)</span>
         </div>
         <span className="text-[10px] font-mono text-blue-300 font-bold">
           {ncPer001Ton.toLocaleString()} NC = 0.01 TON
         </span>
       </div>
       <p className="text-[10px] text-slate-400">
-        $NC cannot be withdrawn directly. Swap $NC into $TON (GRAM) first.
+        Fuel $NC (missions/daily) is for mining only. Only Mined $NC swaps into $TON.
       </p>
       <div className="flex gap-2">
         <input
@@ -57,7 +57,7 @@ export const NcTonSwapCard: React.FC<NcTonSwapCardProps> = ({ ncPer001Ton, userI
           step={1000}
           value={ncInput}
           onChange={(e) => setNcInput(e.target.value)}
-          placeholder="Amount in $NC (min 1,000)"
+          placeholder="Mined $NC amount (min 1,000)"
           className="flex-1 bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-400"
         />
         <button

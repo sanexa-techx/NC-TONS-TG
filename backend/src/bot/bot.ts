@@ -2276,4 +2276,40 @@ export function registerMasterBotHandlers(b: Telegraf) {
       }
     );
   });
+  // 11. CHANNEL MESSAGE REACTION LISTENER & SCHEDULED REPEATING BROADCAST WORKER
+  b.on('message_reaction' as any, async (ctx: any) => {
+    try {
+      const upd = ctx.update?.message_reaction;
+      const uid = upd?.user?.id;
+      const chatId = upd?.chat?.username ? `@${upd.chat.username}` : String(upd?.chat?.id || '');
+      const msgId = upd?.message_id;
+      const newRx = Array.isArray(upd?.new_reaction) ? upd.new_reaction : [];
+      if (uid && chatId && msgId && newRx.length > 0) {
+        const emoji = newRx[0]?.emoji || '🔥';
+        await pool.query(
+          `INSERT INTO channel_reaction_logs (user_id, chat_id, message_id, emoji)
+           VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, chat_id, message_id) DO UPDATE SET emoji = EXCLUDED.emoji`,
+          [uid, chatId, msgId, emoji]
+        ).catch(() => {});
+      }
+    } catch {}
+  });
+
+  setInterval(async () => {
+    try {
+      const due = await pool.query(`
+        SELECT * FROM scheduled_bot_messages
+        WHERE is_enabled = TRUE
+          AND (last_sent_at IS NULL OR NOW() - last_sent_at >= (interval_minutes || ' minutes')::INTERVAL)
+      `);
+      for (const row of due.rows) {
+        try {
+          await b.telegram.sendMessage(row.target_chat, row.message_text, { parse_mode: 'HTML' });
+          await pool.query('UPDATE scheduled_bot_messages SET last_sent_at = NOW() WHERE id = $1', [row.id]);
+        } catch (sendErr: any) {
+          console.warn('[ScheduledBotMsg] Send error:', row.target_chat, sendErr?.message);
+        }
+      }
+    } catch {}
+  }, 60 * 1000);
 }

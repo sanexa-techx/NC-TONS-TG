@@ -88,7 +88,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
   }, [fetchStatus]);
 
   // Mandatory 3-Category Combo Lock Execution:
-  // Step 1: MONETAG -> Step 2: GIGAPUB -> Step 3: ADSGRAM -> Combo Bonus!
+  // Step 1: MONETAG -> Step 2: GIGAPUB -> STEP 3: GIGAPUB BONUS -> Combo Bonus!
   const handleWatchComboStep = async (step: 1 | 2 | 3) => {
     if (loadingStep !== null) return;
     if (adEngineState.comboStep !== step) return;
@@ -294,7 +294,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 </span>
               </h4>
               <p className="text-[10px] font-mono text-slate-400">
-                Monetag → Gigapub → Adsgram cycle for +Combo Bonus
+                Monetag → Gigapub cycle for +Combo Bonus
               </p>
             </div>
           </div>
@@ -367,7 +367,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
             ) : (
               <Lock size={12} />
             )}
-            <span>3. ADSGRAM</span>
+            <span>3. BONUS</span>
           </div>
         </div>
 
@@ -541,7 +541,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
             )}
           </div>
 
-          {/* STEP 3: ADSGRAM CARD */}
+          {/* STEP 3: GIGAPUB BONUS CARD */}
           <div
             className={`p-3.5 rounded-2xl border transition-all ${
               currentStep === 3
@@ -562,7 +562,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-white">STEP 3: ADSGRAM</span>
+                    <span className="text-xs font-black text-white">STEP 3: GIGAPUB BONUS</span>
                     {currentStep === 3 ? (
                       <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-purple-600/20 text-purple-300 border border-purple-500/40 animate-pulse">
                         FINAL STEP • +COMBO BONUS
@@ -573,7 +573,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">Telegram Sad Adsgram Video</span>
+                  <span className="text-[10px] font-mono text-slate-400">GigaPub Bonus Rewarded Ad</span>
                 </div>
               </div>
 
@@ -590,7 +590,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 className="w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition active:scale-98 shadow-md shadow-purple-500/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loadingStep === 3 ? (
-                  <span>STREAMING ADSGRAM AD...</span>
+                  <span>STREAMING BONUS AD...</span>
                 ) : adEngineState.isAdPlaying ? (
                   <span>AD IN PROGRESS...</span>
                 ) : (

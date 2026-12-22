@@ -9,7 +9,7 @@ import { GamePage } from './pages/GamePage.js';
 import { MissionsPage } from './pages/MissionsPage.js';
 import FriendsView from './components/FriendsView.js';
 import { WalletPage } from './pages/WalletPage.js';
-import { AdminPage } from './pages/AdminPage.js';
+import { AdminV2Page as AdminPage } from './pages/AdminV2Page.js';
 import { OnlinePlayersBadge } from './components/OnlinePlayersBadge.js';
 import { UserProfileHeader } from './components/UserProfileHeader.js';
 import DailyStreakModal from './components/DailyStreakModal.js';

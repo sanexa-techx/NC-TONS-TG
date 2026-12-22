@@ -2022,6 +2022,31 @@ export async function connectDB() {
             ('@Referralpro_new', 'NC TONs Official Group', 'https://t.me/Referralpro_new', 'group', TRUE),
             ('@nicecoinpayouts', 'NC PAYOUT AND PROOF', 'https://t.me/nicecoinpayouts', 'channel', TRUE)
           ON CONFLICT (chat_id) DO NOTHING;
+          ALTER TABLE users
+          ADD COLUMN IF NOT EXISTS mined_nc_balance NUMERIC(18, 2) DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS warning_count INT DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+
+          CREATE TABLE IF NOT EXISTS scheduled_bot_messages (
+            id SERIAL PRIMARY KEY,
+            target_chat VARCHAR(128) NOT NULL,
+            message_text TEXT NOT NULL,
+            interval_minutes INT NOT NULL DEFAULT 180,
+            is_enabled BOOLEAN DEFAULT TRUE,
+            last_sent_at TIMESTAMP WITH TIME ZONE DEFAULT NULL,
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+          );
+
+          CREATE TABLE IF NOT EXISTS channel_reaction_logs (
+            id SERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL,
+            chat_id VARCHAR(128) NOT NULL,
+            message_id BIGINT NOT NULL,
+            emoji VARCHAR(32) DEFAULT '🔥',
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+            UNIQUE(user_id, chat_id, message_id)
+          );
+
           CREATE TABLE IF NOT EXISTS app_settings (
               key VARCHAR(64) PRIMARY KEY,
               value TEXT NOT NULL,

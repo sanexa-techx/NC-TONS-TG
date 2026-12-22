@@ -1,3 +1,4 @@
+import { bot } from '../bot/bot.js';
 import { getAppSettings, setAppSettings } from '../services/appSettingsService.js';
 import { Request, Response } from 'express';
 import { prisma, pool, memoryStore } from '../db/db.js';
@@ -404,8 +405,22 @@ export async function getPublicAppSettings(_req: Request, res: Response) {
 
 export async function saveAdminAppSettings(req: Request, res: Response) {
   try {
-    const { uiTheme, interstitialSeconds, minWithdrawalTon, walletVerificationFeeTon, ncPer001Ton } = req.body || {};
-    const updated = await setAppSettings({ uiTheme, interstitialSeconds, minWithdrawalTon, walletVerificationFeeTon, ncPer001Ton });
+    const body = req.body || {};
+    const updated = await setAppSettings({
+      uiTheme: body.uiTheme,
+      interstitialSeconds: body.interstitialSeconds,
+      minWithdrawalTon: body.minWithdrawalTon ?? body.minWithdrawTon,
+      walletVerificationFeeTon: body.walletVerificationFeeTon ?? body.verifyFeeTon,
+      verificationReceiverWallet: body.verificationReceiverWallet ?? body.adminReceiverWallet,
+      ncPer001Ton: body.ncPer001Ton ?? body.swapNcPer001Ton,
+      monetagGateRequired: body.monetagGateRequired,
+      dailyWithdrawLimit: body.dailyWithdrawLimit,
+      weeklyWithdrawLimit: body.weeklyWithdrawLimit,
+      tier1MaxTon: body.tier1MaxTon,
+      reactionChannel: body.reactionChannel,
+      reactionPostId: body.reactionPostId,
+      reactionRewardNc: body.reactionRewardNc,
+    });
     return res.json({ success: true, settings: updated });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Failed to update app settings' });
@@ -421,13 +436,13 @@ export async function swapNcToTon(req: Request, res: Response) {
     const settings = await getAppSettings();
     const tonCredit = Number(((ncAmount / settings.ncPer001Ton) * 0.01).toFixed(6));
     if (tonCredit <= 0) return res.status(400).json({ error: 'Swap amount is too small.' });
-    const userRes = await pool.query('SELECT nc_balance, ton_balance FROM users WHERE id = $1', [userId]);
+    const userRes = await pool.query('SELECT COALESCE(mined_nc_balance, 0) AS mined_nc_balance, nc_balance, ton_balance FROM users WHERE id = $1', [userId]);
     const user = userRes.rows[0];
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const currentNc = parseFloat(user.nc_balance?.toString() || '0');
-    if (currentNc < ncAmount) return res.status(400).json({ error: `Insufficient $NC balance (${Math.floor(currentNc)} NC available).` });
+    const currentMinedNc = parseFloat(user.mined_nc_balance?.toString() || '0');
+    if (currentMinedNc < ncAmount) return res.status(400).json({ error: `Insufficient mined $NC balance (${Math.floor(currentMinedNc)} mined NC available). Fuel $NC from missions/daily login can only be used for mining.` });
     const upd = await pool.query(
-      `UPDATE users SET nc_balance = nc_balance - $1, ton_balance = ton_balance + $2, updated_at = NOW() WHERE id = $3 RETURNING nc_balance, ton_balance`,
+      `UPDATE users SET mined_nc_balance = COALESCE(mined_nc_balance, 0) - $1, ton_balance = ton_balance + $2, updated_at = NOW() WHERE id = $3 RETURNING COALESCE(mined_nc_balance, 0) AS mined_nc_balance, nc_balance, ton_balance`,
       [ncAmount, tonCredit, userId]
     );
     const row = upd.rows[0];
@@ -435,7 +450,11 @@ export async function swapNcToTon(req: Request, res: Response) {
       success: true,
       swappedNc: ncAmount,
       receivedTon: tonCredit.toFixed(6),
-      newBalances: { nc: row?.nc_balance?.toString() || String(currentNc - ncAmount), ton: row?.ton_balance?.toString() || String(tonCredit) },
+      newBalances: {
+        minedNc: row?.mined_nc_balance?.toString() || String(currentMinedNc - ncAmount),
+        nc: row?.nc_balance?.toString() || String(user.nc_balance || 0),
+        ton: row?.ton_balance?.toString() || String(tonCredit),
+      },
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Swap failed' });
@@ -476,5 +495,126 @@ export async function purchaseShopItem(req: Request, res: Response) {
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Purchase failed' });
   }
+}
+
+export async function getAdminPlayers(_req: Request, res: Response) {
+  try {
+    const result = await pool.query(`
+      SELECT u.id, u.username, u.first_name, u.ton_balance, u.nc_balance, COALESCE(u.mined_nc_balance, 0) AS mined_nc_balance,
+        u.is_verified, u.is_banned, u.ban_reason, COALESCE(u.warning_count, 0) AS warning_count, u.last_active_at, u.updated_at,
+        (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.device_id = d2.device_id WHERE d1.user_id = u.id) AS device_acct_count,
+        (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.ip_address = d2.ip_address WHERE d1.user_id = u.id AND d1.ip_address IS NOT NULL) AS ip_acct_count
+      FROM users u ORDER BY COALESCE(u.last_active_at, u.updated_at) DESC NULLS LAST LIMIT 500
+    `);
+    const now = Date.now();
+    let verified = 0, online = 0, red = 0, yellow = 0, green = 0;
+    const players = result.rows.map((r: any) => {
+      const devCount = Number(r.device_acct_count || 0);
+      const ipCount = Number(r.ip_acct_count || 0);
+      const riskColor = devCount > 1 ? 'red' : ipCount > 1 ? 'yellow' : 'green';
+      if (riskColor === 'red') red++; else if (riskColor === 'yellow') yellow++; else green++;
+      if (r.is_verified) verified++;
+      const lastActive = r.last_active_at || r.updated_at;
+      const isOnline = lastActive ? (now - new Date(lastActive).getTime()) <= 5 * 60 * 1000 : false;
+      if (isOnline) online++;
+      return { ...r, device_acct_count: devCount, ip_acct_count: ipCount, riskColor, isOnline };
+    });
+    return res.json({ summary: { total: players.length, verified, online, red, yellow, green }, players });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to fetch players' }); }
+}
+
+export async function warnAdminPlayer(req: Request, res: Response) {
+  try {
+    const id = req.params.id;
+    const message = String(req.body?.message || 'Fair-play warning from admin.').trim();
+    const upd = await pool.query(`UPDATE users SET warning_count = COALESCE(warning_count, 0) + 1, updated_at = NOW() WHERE id = $1 RETURNING id, warning_count`, [id]);
+    if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
+    try { await bot?.telegram?.sendMessage(id, `⚠️ <b>Warning from Admin</b>
+
+${message}`, { parse_mode: 'HTML' }); } catch {}
+    return res.json({ success: true, player: upd.rows[0] });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to warn player' }); }
+}
+
+export async function banAdminPlayer(req: Request, res: Response) {
+  try {
+    const id = req.params.id;
+    const isBanned = req.body?.isBanned !== undefined ? Boolean(req.body.isBanned) : true;
+    const banReason = String(req.body?.reason || req.body?.banReason || 'Violation of Fair-Play Policy').trim();
+    const upd = await pool.query(`UPDATE users SET is_banned = $1, ban_reason = $2, updated_at = NOW() WHERE id = $3 RETURNING id, is_banned, ban_reason`, [isBanned, isBanned ? banReason : null, id]);
+    if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
+    try { await bot?.telegram?.sendMessage(id, isBanned ? `🚫 <b>Account Banned</b>
+
+Reason: ${banReason}` : '✅ <b>Account Unbanned</b>
+
+Your account access has been restored.', { parse_mode: 'HTML' }); } catch {}
+    return res.json({ success: true, player: upd.rows[0] });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to update ban status' }); }
+}
+
+export async function getScheduledMessages(_req: Request, res: Response) {
+  try {
+    const result = await pool.query(`SELECT * FROM scheduled_bot_messages ORDER BY id DESC`);
+    return res.json({ success: true, messages: result.rows });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to fetch scheduled messages' }); }
+}
+
+export async function createScheduledMessage(req: Request, res: Response) {
+  try {
+    const { title, target_chat, message_text, interval_minutes, is_enabled } = req.body || {};
+    const ins = await pool.query(
+      `INSERT INTO scheduled_bot_messages (title, target_chat, message_text, interval_minutes, is_enabled) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [title || 'Broadcast', target_chat, message_text, Math.max(1, Number(interval_minutes || 60)), is_enabled !== false]
+    );
+    return res.json({ success: true, message: ins.rows[0] });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to create scheduled message' }); }
+}
+
+export async function updateScheduledMessage(req: Request, res: Response) {
+  try {
+    const id = req.params.id;
+    const { title, target_chat, message_text, interval_minutes, is_enabled } = req.body || {};
+    const upd = await pool.query(
+      `UPDATE scheduled_bot_messages SET title = COALESCE($1, title), target_chat = COALESCE($2, target_chat), message_text = COALESCE($3, message_text), interval_minutes = COALESCE($4, interval_minutes), is_enabled = COALESCE($5, is_enabled) WHERE id = $6 RETURNING *`,
+      [title ?? null, target_chat ?? null, message_text ?? null, interval_minutes !== undefined ? Math.max(1, Number(interval_minutes)) : null, is_enabled ?? null, id]
+    );
+    if (!upd.rows[0]) return res.status(404).json({ error: 'Scheduled message not found' });
+    return res.json({ success: true, message: upd.rows[0] });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to update scheduled message' }); }
+}
+
+export async function deleteScheduledMessage(req: Request, res: Response) {
+  try {
+    const del = await pool.query(`DELETE FROM scheduled_bot_messages WHERE id = $1 RETURNING id`, [req.params.id]);
+    if (!del.rows[0]) return res.status(404).json({ error: 'Scheduled message not found' });
+    return res.json({ success: true, deletedId: del.rows[0].id });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to delete scheduled message' }); }
+}
+
+export async function sendScheduledMessageNow(req: Request, res: Response) {
+  try {
+    const r = await pool.query(`SELECT * FROM scheduled_bot_messages WHERE id = $1`, [req.params.id]);
+    const row = r.rows[0];
+    if (!row) return res.status(404).json({ error: 'Scheduled message not found' });
+    await bot?.telegram?.sendMessage(row.target_chat, row.message_text, { parse_mode: 'HTML' });
+    await pool.query(`UPDATE scheduled_bot_messages SET last_sent_at = NOW() WHERE id = $1`, [row.id]);
+    return res.json({ success: true, sentId: row.id });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to send scheduled message' }); }
+}
+
+export async function verifyChannelReaction(req: Request, res: Response) {
+  try {
+    const userId = (req as any).telegramUser?.id?.toString() || req.body?.userId?.toString();
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const settings = await getAppSettings();
+    const channel = req.body?.chatId || settings.reactionChannel;
+    const postId = req.body?.messageId || settings.reactionPostId;
+    const r = await pool.query(
+      `SELECT emoji FROM channel_reaction_logs WHERE user_id = $1 AND ($2::text IS NULL OR chat_id = $2::text) AND ($3::text IS NULL OR message_id::text = $3::text) ORDER BY created_at DESC LIMIT 1`,
+      [userId, channel ? String(channel) : null, postId ? String(postId) : null]
+    );
+    if (!r.rows[0]) return res.status(400).json({ verified: false, error: 'Reaction not detected yet. Please react to the channel post first.' });
+    return res.json({ verified: true, emoji: r.rows[0].emoji, rewardNc: settings.reactionRewardNc || 0 });
+  } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to verify reaction' }); }
 }
 

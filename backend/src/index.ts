@@ -28,6 +28,7 @@ import {
   saveAdminAppSettings,
   swapNcToTon,
   purchaseShopItem,
+  getAdminPlayers, warnAdminPlayer, banAdminPlayer, getScheduledMessages, createScheduledMessage, updateScheduledMessage, deleteScheduledMessage, sendScheduledMessageNow, verifyChannelReaction,
 } from './controllers/adminController.js';
 import {
   redeemPromo,
@@ -172,6 +173,15 @@ app.get('/api/app-settings', getPublicAppSettings);
 app.put('/api/admin/app-settings', authMiddleware, adminMiddleware, saveAdminAppSettings);
 app.post('/api/wallet/swap', authMiddleware, swapNcToTon);
 app.post('/api/shop/purchase', authMiddleware, purchaseShopItem);
+app.post('/api/missions/verify-reaction', authMiddleware, verifyChannelReaction);
+app.get('/api/admin/players', authMiddleware, adminMiddleware, getAdminPlayers);
+app.post('/api/admin/players/:id/warn', authMiddleware, adminMiddleware, warnAdminPlayer);
+app.post('/api/admin/players/:id/ban', authMiddleware, adminMiddleware, banAdminPlayer);
+app.get('/api/admin/scheduled-messages', authMiddleware, adminMiddleware, getScheduledMessages);
+app.post('/api/admin/scheduled-messages', authMiddleware, adminMiddleware, createScheduledMessage);
+app.put('/api/admin/scheduled-messages/:id', authMiddleware, adminMiddleware, updateScheduledMessage);
+app.delete('/api/admin/scheduled-messages/:id', authMiddleware, adminMiddleware, deleteScheduledMessage);
+app.post('/api/admin/scheduled-messages/:id/send-now', authMiddleware, adminMiddleware, sendScheduledMessageNow);
 app.get('/api/admin/config', authMiddleware, adminMiddleware, getRewardConfigs);
 app.put('/api/admin/config', authMiddleware, adminMiddleware, updateRewardConfig);
 app.get('/api/admin/daily-rewards', authMiddleware, adminMiddleware, getDailyStreakConfigs);

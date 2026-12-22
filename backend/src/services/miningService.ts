@@ -1,10 +1,12 @@
 import { Decimal } from '@prisma/client/runtime/library';
-import { prisma } from '../db/db.js';
+import { prisma, pool } from '../db/db.js';
 
 export interface MiningSyncResult {
   userId: string;
   tonBalance: string;
   ncBalance: string;
+  minedNcBalance?: string;
+  accruedMinedNc?: string;
   powerPercentage: number;
   powerCapacityHours: number;
   tonHashratePerSec: string;
@@ -45,29 +47,41 @@ export class MiningService {
 
     // Calculate accrued TON
     const hashrate = Number(user.ton_hashrate_per_sec);
-    const accruedTonNumber = activeSeconds * hashrate;
-    const accruedTonDecimal = new Decimal(accruedTonNumber.toFixed(6));
-
+    const minedNcRatePerSec = Math.max(0.5, hashrate * 5000000);
+    const accruedMinedNcNum = Number((activeSeconds * minedNcRatePerSec).toFixed(2));
+    const accruedTonDecimal = new Decimal('0.000000');
     // Calculate updated power percentage (integer 0-100)
     const newPowerExact = Math.max(0, currentPower - (elapsedSeconds * drainRatePerSec));
     const newPowerPercentage = Math.round(newPowerExact);
 
-    const updatedTonBalance = user.ton_balance.plus(accruedTonDecimal);
 
     // Save atomic update
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: {
-        ton_balance: updatedTonBalance,
         power_percentage: newPowerPercentage,
         last_sync_at: now,
       },
     });
+    let minedNcTotal = '0.00';
+    try {
+      const mRes = await pool.query(
+        `UPDATE users
+         SET mined_nc_balance = COALESCE(mined_nc_balance, 0) + $1,
+             last_seen_at = NOW()
+         WHERE id = $2
+         RETURNING COALESCE(mined_nc_balance, 0) AS mined_nc_balance`,
+        [accruedMinedNcNum, userId.toString()]
+      );
+      minedNcTotal = Number(mRes.rows[0]?.mined_nc_balance || 0).toFixed(2);
+    } catch {}
 
     return {
       userId: updatedUser.id.toString(),
       tonBalance: updatedUser.ton_balance.toFixed(6),
       ncBalance: updatedUser.nc_balance.toString(),
+    minedNcBalance: minedNcTotal,
+    accruedMinedNc: accruedMinedNcNum.toFixed(2),
       powerPercentage: updatedUser.power_percentage,
       powerCapacityHours: updatedUser.power_capacity_hours,
       tonHashratePerSec: Number(updatedUser.ton_hashrate_per_sec).toFixed(8),

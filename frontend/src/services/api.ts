@@ -753,7 +753,80 @@ export const api = {
     return handleResponse(res);
   },
 
-  
+  // v2: Admin Players & Anti-Fraud Flags
+async getAdminPlayers(): Promise<any> {
+const res = await fetch('/api/admin/players', { headers: getAuthHeaders() });
+return handleResponse(res);
+},
+
+async warnAdminPlayer(userId: string, reason?: string): Promise<any> {
+const res = await fetch(`/api/admin/players/${userId}/warn`, {
+method: 'POST',
+headers: getAuthHeaders(),
+body: JSON.stringify({ reason }),
+});
+return handleResponse(res);
+},
+
+async banAdminPlayer(userId: string, ban: boolean, reason?: string): Promise<any> {
+const res = await fetch(`/api/admin/players/${userId}/ban`, {
+method: 'POST',
+headers: getAuthHeaders(),
+body: JSON.stringify({ ban, reason }),
+});
+return handleResponse(res);
+},
+
+// v2: Bot Scheduled Repeating Messages & Reaction Verify
+async getScheduledMessages(): Promise<any> {
+const res = await fetch('/api/admin/scheduled-messages', { headers: getAuthHeaders() });
+return handleResponse(res);
+},
+
+async createScheduledMessage(payload: { targetChat: string; messageText: string; intervalMinutes: number; isEnabled?: boolean }): Promise<any> {
+const res = await fetch('/api/admin/scheduled-messages', {
+method: 'POST',
+headers: getAuthHeaders(),
+body: JSON.stringify(payload),
+});
+return handleResponse(res);
+},
+
+async updateScheduledMessage(id: number, payload: { targetChat?: string; messageText?: string; intervalMinutes?: number; isEnabled?: boolean }): Promise<any> {
+const res = await fetch(`/api/admin/scheduled-messages/${id}`, {
+method: 'PUT',
+headers: getAuthHeaders(),
+body: JSON.stringify(payload),
+});
+return handleResponse(res);
+},
+
+async deleteScheduledMessage(id: number): Promise<any> {
+const res = await fetch(`/api/admin/scheduled-messages/${id}`, {
+method: 'DELETE',
+headers: getAuthHeaders(),
+});
+return handleResponse(res);
+},
+
+async sendScheduledMessageNow(id: number): Promise<any> {
+const res = await fetch(`/api/admin/scheduled-messages/${id}/send-now`, {
+method: 'POST',
+headers: getAuthHeaders(),
+});
+return handleResponse(res);
+},
+
+async verifyChannelReaction(userId?: string | number): Promise<any> {
+const id = userId || getDetectedUser()?.id;
+const res = await fetch('/api/missions/verify-reaction', {
+method: 'POST',
+headers: getAuthHeaders(),
+body: JSON.stringify({ userId: id }),
+});
+return handleResponse(res);
+},
+
   // Mandatory Channel & Group Gatekeeper
   async getMembershipStatus(userId?: string | number): Promise<{ allJoined: boolean; channels: any[] }> {
     const id = userId || getDetectedUser()?.id;

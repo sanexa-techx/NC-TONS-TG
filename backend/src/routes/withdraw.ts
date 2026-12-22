@@ -107,8 +107,9 @@ router.get("/limits", async (req, res) => {
     );
     const weekUsed = Number(weeklyCountRes.rows[0]?.count || 0);
 
-    const maxDailyAllowed = 1 + Number(tracker.daily_extra_slots || 0);
-    const maxWeeklyAllowed = 5 + Number(tracker.weekly_extra_slots || 0);
+    const dynLimits = await getAppSettings();
+    const maxDailyAllowed = dynLimits.dailyWithdrawLimit + Number(tracker.daily_extra_slots || 0);
+    const maxWeeklyAllowed = dynLimits.weeklyWithdrawLimit + Number(tracker.weekly_extra_slots || 0);
 
     return res.json({
       daily: {
@@ -236,11 +237,12 @@ router.get("/verification-status", async (req, res) => {
       [userId]
     );
     const user = userRes.rows[0];
+    const liveSettings = await getAppSettings();
     const adminWallet =
+      liveSettings.verificationReceiverWallet ||
       process.env.ADMIN_RECEIVER_WALLET ||
       process.env.ADMIN_WALLET_ADDRESS ||
       "UQC7H_l-uAuupnB1tplVxMCKeImLbv1vzJhKnVDDJyg9V97v";
-    const liveSettings = await getAppSettings();
     return res.json({
       isVerified: Boolean(user?.is_verified),
       verifiedAt: user?.verified_at || null,
@@ -309,7 +311,9 @@ router.post("/verify-account", async (req, res) => {
 
     const updatedUser = updateRes.rows[0];
 
+    const verifyCfg = await getAppSettings();
     const adminWallet =
+      verifyCfg.verificationReceiverWallet ||
       process.env.ADMIN_RECEIVER_WALLET ||
       process.env.ADMIN_WALLET_ADDRESS ||
       "UQC7H_l-uAuupnB1tplVxMCKeImLbv1vzJhKnVDDJyg9V97v";
@@ -376,7 +380,8 @@ router.post("/request", async (req, res) => {
     const counts = adCheck.rows[0] || { adsgram_count: 0, monetag_count: 0 };
     const adsgramCount = Number(counts.adsgram_count || 0);
     const monetagCount = Number(counts.monetag_count || 0);
-    const isGateUnlocked = monetagCount >= 4;
+    const gateCfg = await getAppSettings();
+    const isGateUnlocked = monetagCount >= gateCfg.monetagGateRequired;
 
     if (!isGateUnlocked) {
       await client.query("ROLLBACK");
@@ -468,14 +473,15 @@ router.post("/request", async (req, res) => {
     }
 
     const userLevel = Number(user.miner_level || 1);
-    if (userLevel < 2 && parsedAmount > 0.5) {
+    const tier1Cap = liveSettings.tier1MaxTon || 0.5;
+    if (userLevel < 2 && parsedAmount > tier1Cap) {
       await client.query("ROLLBACK");
       return res.status(403).json({
-        error: "Level 2 required to withdraw more than 0.5 TON.",
+        error: `Level 2 required to withdraw more than ${tier1Cap} TON.`,
         details: {
           currentLevel: userLevel,
           requiredLevel: 2,
-          maxWithdrawForLevel: 0.5,
+          maxWithdrawForLevel: tier1Cap,
           requestedAmount: parsedAmount,
           message:
             "Level 1 miners can withdraw up to 0.50 TON. Upgrade your rig to Level 2 by watching 50 ads in one day to unlock payouts above 0.5 TON!",
@@ -607,8 +613,9 @@ router.get("/status", async (req, res) => {
     );
     const weekUsed = Number(weeklyCountRes.rows[0]?.count || 0);
 
-    const maxDailyAllowed = 1 + Number(tracker.daily_extra_slots || 0);
-    const maxWeeklyAllowed = 5 + Number(tracker.weekly_extra_slots || 0);
+    const dynLimits = await getAppSettings();
+    const maxDailyAllowed = dynLimits.dailyWithdrawLimit + Number(tracker.daily_extra_slots || 0);
+    const maxWeeklyAllowed = dynLimits.weeklyWithdrawLimit + Number(tracker.weekly_extra_slots || 0);
 
     const adCheck = await client.query(
       `SELECT adsgram_count, monetag_count 
@@ -619,7 +626,7 @@ router.get("/status", async (req, res) => {
     const counts = adCheck.rows[0] || { adsgram_count: 0, monetag_count: 0 };
     const adsgramWatched = Number(counts.adsgram_count || 0);
     const monetagWatched = Number(counts.monetag_count || 0);
-    const isGateUnlocked = monetagWatched >= 4;
+    const isGateUnlocked = monetagWatched >= dynLimits.monetagGateRequired;
 
     const userRes = await client.query(
       `SELECT miner_level FROM users WHERE id = $1`,
@@ -636,7 +643,7 @@ router.get("/status", async (req, res) => {
     let blockReason: string | null = null;
     if (!isGateUnlocked) {
       blockReason =
-        "Daily withdrawal gate locked: Watch 4 Monetag ads today";
+        `Daily withdrawal gate locked: Watch ${dynLimits.monetagGateRequired} Monetag ads today`;
     } else if (todayUsed >= maxDailyAllowed) {
       blockReason = `Daily withdrawal limit reached (${todayUsed}/${maxDailyAllowed}). Watch 30 ads to break limit!`;
     } else if (weekUsed >= maxWeeklyAllowed) {
@@ -665,13 +672,13 @@ router.get("/status", async (req, res) => {
         adsgramWatched,
         adsgramRequired: 0,
         monetagWatched,
-        monetagRequired: 4,
+        monetagRequired: dynLimits.monetagGateRequired,
         isUnlocked: isGateUnlocked,
       },
       level: {
         currentLevel: userLevel,
         canWithdrawOverHalfTon,
-        maxWithdrawTon: canWithdrawOverHalfTon ? null : 0.5,
+        maxWithdrawTon: canWithdrawOverHalfTon ? null : dynLimits.tier1MaxTon,
       },
       canWithdraw,
       blockReason,

@@ -264,7 +264,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                   </span>
                 </div>
                 <div className="text-[10px] opacity-80 mt-0.5 font-mono text-slate-300">
-                  Monetag (Main): {adStatus.monetag.watched}/4 • Adsgram (Missions): {adStatus.adsgram.watched}/8
+                  Monetag Gate Ads: {adStatus.monetag.watched}/{((adStatus.monetag as any).required ?? 5)}
                 </div>
               </div>
             </div>
