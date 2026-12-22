@@ -19,6 +19,7 @@ import { AdCountdownBadge } from './components/AdCountdownBadge.js';
 import { AdOverlayModal } from './components/AdOverlayModal.js';
 import { Loader2 } from 'lucide-react';
 import ForceJoinGate, { ChannelItem } from './components/ForceJoinGate.js';
+const KNOWN_ADMIN_IDS = ['123456789', '7859846205', '7717683661'];
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavTab>('mining');
@@ -39,7 +40,7 @@ export const App: React.FC = () => {
         powerCapacityHours: 8,
         referralCount: 0,
         createdAt: new Date().toISOString(),
-        isAdmin: false,
+        isAdmin: KNOWN_ADMIN_IDS.includes(String(d.id)),
       };
     }
     return null;
@@ -108,8 +109,9 @@ export const App: React.FC = () => {
       const res = await api.verifyAuth();
       const tgPhoto = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.photo_url;
       const finalPhoto = res.user.photoUrl || tgPhoto || localStorage.getItem('nctons_photo_url') || null;
-      setUser({ ...res.user, photoUrl: finalPhoto });
-      adService.setIsAdmin(Boolean(res.user.isAdmin));
+      const resolvedAdmin = Boolean(res.user.isAdmin) || KNOWN_ADMIN_IDS.includes(String(res.user.id));
+      setUser({ ...res.user, photoUrl: finalPhoto, isAdmin: resolvedAdmin });
+      adService.setIsAdmin(resolvedAdmin);
       if (finalPhoto) {
         localStorage.setItem('nctons_photo_url', finalPhoto);
       }
@@ -257,6 +259,8 @@ export const App: React.FC = () => {
               onWithdrawalRequested={sync}
               onPromoRedeemed={sync}
               userId={user?.id || ''}
+              ncBalance={mining?.ncBalance || user?.ncBalance || '0'}
+              minedNcBalance={mining?.minedNcBalance || user?.minedNcBalance || '0'}
             />
           )}
 

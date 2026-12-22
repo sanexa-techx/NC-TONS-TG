@@ -16,6 +16,8 @@ interface WalletPageProps {
   onWithdrawalRequested: () => void;
   onPromoRedeemed?: () => void;
   userId?: number | string;
+  ncBalance?: string;
+  minedNcBalance?: string;
 }
 
 export const WalletPage: React.FC<WalletPageProps> = ({
@@ -23,6 +25,8 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   onWithdrawalRequested,
   onPromoRedeemed,
   userId,
+  ncBalance = '0',
+  minedNcBalance = '0',
 }) => {
   const connectedAddress = useTonAddress();
   const [tonAddress, setTonAddress] = useState<string>('');
@@ -192,37 +196,72 @@ export const WalletPage: React.FC<WalletPageProps> = ({
         </div>
       </div>
 
-      {/* Top Full-Width Glowing Amber Gold Bar ("+0.050M NC") */}
-      <div className="w-full btn-amber-glass rounded-2xl p-3.5 border border-amber-400/70 shadow-[0_0_18px_rgba(245,158,11,0.3)] backdrop-blur-md flex items-center justify-between mb-2.5">
+      {/* HIGHLIGHTED HERO BALANCE: Withdrawable Real $TON */}
+      <div className="w-full btn-cobalt-glass rounded-2xl p-4 border-2 border-blue-400/90 shadow-[0_0_26px_rgba(37,99,235,0.45)] backdrop-blur-md flex items-center justify-between mb-2.5">
         <div>
-          <p className="text-[9px] uppercase font-bold text-amber-300 tracking-wider">Mining Fuel Supply</p>
-          <div className="text-xl font-black font-mono text-amber-100 tracking-tight mt-0.5 drop-shadow-[0_0_10px_rgba(245,158,11,0.6)]">
-            +0.050M <span className="text-xs text-amber-300">NC</span>
+          <div className="flex items-center gap-1.5">
+            <p className="text-[10px] uppercase font-black text-blue-200 tracking-wider">Withdrawable $TON</p>
+            <span className="px-1.5 py-0.5 rounded-md bg-blue-500/30 border border-blue-300/50 text-[9px] font-mono font-bold text-white">PAYOUT READY</span>
           </div>
-        </div>
-        <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
-          <NcIcon className="w-4 h-4" />
-        </div>
-      </div>
-
-      {/* Stacked Above Glowing Cobalt Blue Bar ("23.374 TON") with 3D Blue Diamond Accent */}
-      <div className="w-full btn-cobalt-glass rounded-2xl p-3.5 border border-blue-400/80 shadow-[0_0_20px_rgba(37,99,235,0.4)] backdrop-blur-md flex items-center justify-between mb-4">
-        <div>
-          <p className="text-[9px] uppercase font-bold text-blue-200 tracking-wider">Withdrawable Real TON</p>
-          <div className="text-xl font-black font-mono text-blue-100 tracking-tight mt-0.5 drop-shadow-[0_0_12px_rgba(37,99,235,0.7)] flex items-center gap-1.5">
-            <span>{parseFloat(tonBalance) > 0 ? tonBalance : '23.374'}</span>
+          <div className="text-2xl font-black font-mono text-white tracking-tight mt-1 drop-shadow-[0_0_12px_rgba(59,130,246,0.85)] flex items-baseline gap-1.5">
+            <span>{Number(tonBalance || 0).toFixed(4)}</span>
             <span className="text-xs text-blue-300">TON</span>
           </div>
         </div>
-        {/* 3D Blue Diamond Accent */}
-        <div className="w-9 h-9 rounded-2xl bg-blue-600/30 border border-blue-400 flex items-center justify-center shadow-[0_0_16px_rgba(37,99,235,0.6)] animate-pulse">
-          <span className="text-lg">💎</span>
+        <div className="w-11 h-11 rounded-2xl bg-blue-500/30 border border-blue-300 flex items-center justify-center shadow-[0_0_18px_rgba(59,130,246,0.7)] animate-pulse">
+          <span className="text-xl">💎</span>
         </div>
       </div>
-      <NcTonSwapCard ncPer001Ton={ncPer001Ton} userId={userId} onSwapped={onWithdrawalRequested} />
+
+      {/* HIGHLIGHTED DUAL NC CARDS: Swappable Mined $NC vs Mining Fuel $NC */}
+      <div className="w-full grid grid-cols-2 gap-2.5 mb-3">
+        <div className="rounded-2xl p-3 bg-emerald-950/60 border-2 border-emerald-400/80 shadow-[0_0_18px_rgba(16,185,129,0.3)] flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[9px] font-mono font-black uppercase text-emerald-300">Mined $NC</span>
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[8px] font-mono font-bold text-emerald-200">SWAPPABLE</span>
+          </div>
+          <div className="text-lg font-black font-mono text-white mt-1">
+            {Number(minedNcBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+          </div>
+          <span className="text-[9px] text-emerald-300/90 font-mono">Convert to $TON below</span>
+        </div>
+
+        <div className="rounded-2xl p-3 bg-amber-950/50 border border-amber-400/60 shadow-[0_0_14px_rgba(245,158,11,0.2)] flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[9px] font-mono font-black uppercase text-amber-300">Fuel $NC</span>
+            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[8px] font-mono font-bold text-amber-200">MINING</span>
+          </div>
+          <div className="text-lg font-black font-mono text-amber-100 mt-1 flex items-center gap-1">
+            <NcIcon className="w-3.5 h-3.5 text-amber-300" />
+            <span>{Number(ncBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+          </div>
+          <span className="text-[9px] text-amber-300/85 font-mono">Powers your Mining Rig</span>
+        </div>
+      </div>
+
+      {/* AT-A-GLANCE PAYOUT CHECKLIST STRIP */}
+      <div className="w-full grid grid-cols-3 gap-1.5 mb-3">
+        <div className={`p-2 rounded-xl border text-center ${isAccountVerified ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]'}`}>
+          <div className="text-[9px] font-mono uppercase opacity-80">1. Wallet</div>
+          <div className="text-[10px] font-black font-mono mt-0.5">{isAccountVerified ? '✓ VERIFIED' : '🔒 VERIFY'}</div>
+        </div>
+        <div className={`p-2 rounded-xl border text-center ${adStatus?.canWithdraw ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200'}`}>
+          <div className="text-[9px] font-mono uppercase opacity-80">2. Ad Gate</div>
+          <div className="text-[10px] font-black font-mono mt-0.5">{adStatus?.canWithdraw ? '✓ OPEN' : `${adStatus?.monetag?.watched ?? 0}/${(adStatus?.monetag as any)?.required ?? 4} ADS`}</div>
+        </div>
+        <div className="p-2 rounded-xl border bg-blue-500/15 border-blue-400/60 text-blue-200 text-center">
+          <div className="text-[9px] font-mono uppercase opacity-80">3. Min Payout</div>
+          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{minWithdrawTon} TON</div>
+        </div>
+      </div>
+
+      {/* HIGHLIGHTED SWAP CARD */}
+      <div className="w-full rounded-2xl ring-1 ring-emerald-400/45 shadow-[0_0_20px_rgba(16,185,129,0.18)] mb-3">
+        <NcTonSwapCard ncPer001Ton={ncPer001Ton} userId={userId} onSwapped={onWithdrawalRequested} />
+      </div>
 
       {/* Withdrawal Form */}
-      <div className="w-full obsidian-card p-4 rounded-2xl border border-white/10 shadow-2xl shadow-black/80 mb-6">
+      <div className="w-full obsidian-card p-4 rounded-2xl border-2 border-blue-400/45 shadow-[0_0_24px_rgba(37,99,235,0.2)] mb-6">
         <h3 className="text-xs font-black font-mono uppercase text-white mb-3 flex items-center space-x-1.5">
           <ArrowDownRight size={16} className="text-blue-400" />
           <span>Request TON Payout</span>

@@ -539,15 +539,11 @@ ${message}`, { parse_mode: 'HTML' }); } catch {}
 export async function banAdminPlayer(req: Request, res: Response) {
   try {
     const id = req.params.id;
-    const isBanned = req.body?.isBanned !== undefined ? Boolean(req.body.isBanned) : true;
+    const isBanned = req.body?.ban !== undefined ? Boolean(req.body.ban) : (= req.body?.isBanned !== undefined ? Boolean(req.body.isBanned) : true);
     const banReason = String(req.body?.reason || req.body?.banReason || 'Violation of Fair-Play Policy').trim();
     const upd = await pool.query(`UPDATE users SET is_banned = $1, ban_reason = $2, updated_at = NOW() WHERE id = $3 RETURNING id, is_banned, ban_reason`, [isBanned, isBanned ? banReason : null, id]);
     if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
-    try { await bot?.telegram?.sendMessage(id, isBanned ? `🚫 <b>Account Banned</b>
-
-Reason: ${banReason}` : '✅ <b>Account Unbanned</b>
-
-Your account access has been restored.', { parse_mode: 'HTML' }); } catch {}
+    try { await bot?.telegram?.sendMessage(id, isBanned ? `🚫 <b>Account Banned</b>\n\nReason: ${banReason}` : '✅ <b>Account Unbanned</b>\n\nYour account access has been restored.', { parse_mode: 'HTML' }); } catch {}
     return res.json({ success: true, player: upd.rows[0] });
   } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to update ban status' }); }
 }
@@ -561,10 +557,10 @@ export async function getScheduledMessages(_req: Request, res: Response) {
 
 export async function createScheduledMessage(req: Request, res: Response) {
   try {
-    const { title, target_chat, message_text, interval_minutes, is_enabled } = req.body || {};
+    const b = req.body || {}; const target_chat = b.target_chat ?? b.targetChat; const message_text = b.message_text ?? b.messageText; const interval_minutes = b.interval_minutes ?? b.intervalMinutes; const is_enabled = b.is_enabled ?? b.isEnabled;
     const ins = await pool.query(
-      `INSERT INTO scheduled_bot_messages (title, target_chat, message_text, interval_minutes, is_enabled) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [title || 'Broadcast', target_chat, message_text, Math.max(1, Number(interval_minutes || 60)), is_enabled !== false]
+      `INSERT INTO scheduled_bot_messages (target_chat, message_text, interval_minutes, is_enabled) VALUES ($1, $2, $3, $4) RETURNING *`,
+      [target_chat, message_text, Math.max(1, Number(interval_minutes || 60)), is_enabled !== false]
     );
     return res.json({ success: true, message: ins.rows[0] });
   } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to create scheduled message' }); }
@@ -573,10 +569,10 @@ export async function createScheduledMessage(req: Request, res: Response) {
 export async function updateScheduledMessage(req: Request, res: Response) {
   try {
     const id = req.params.id;
-    const { title, target_chat, message_text, interval_minutes, is_enabled } = req.body || {};
+    const b = req.body || {}; const target_chat = b.target_chat ?? b.targetChat; const message_text = b.message_text ?? b.messageText; const interval_minutes = b.interval_minutes ?? b.intervalMinutes; const is_enabled = b.is_enabled ?? b.isEnabled;
     const upd = await pool.query(
-      `UPDATE scheduled_bot_messages SET title = COALESCE($1, title), target_chat = COALESCE($2, target_chat), message_text = COALESCE($3, message_text), interval_minutes = COALESCE($4, interval_minutes), is_enabled = COALESCE($5, is_enabled) WHERE id = $6 RETURNING *`,
-      [title ?? null, target_chat ?? null, message_text ?? null, interval_minutes !== undefined ? Math.max(1, Number(interval_minutes)) : null, is_enabled ?? null, id]
+      `UPDATE scheduled_bot_messages SET target_chat = COALESCE($1, target_chat), message_text = COALESCE($2, message_text), interval_minutes = COALESCE($3, interval_minutes), is_enabled = COALESCE($4, is_enabled) WHERE id = $5 RETURNING *`,
+      [target_chat ?? null, message_text ?? null, interval_minutes !== undefined ? Math.max(1, Number(interval_minutes)) : null, is_enabled ?? null, id]
     );
     if (!upd.rows[0]) return res.status(404).json({ error: 'Scheduled message not found' });
     return res.json({ success: true, message: upd.rows[0] });

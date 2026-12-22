@@ -50,38 +50,40 @@ export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) =>
   };
 
   if (activeGame !== null) {
+    const isCanvasFull = activeGame === 'game_archery' || activeGame === 'game_candy';
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col overflow-y-auto">
+      <div className="fixed inset-0 z-[100] w-screen h-[100dvh] bg-slate-950 text-white flex flex-col overflow-hidden">
+          {isCanvasFull ? (
+          <div className="w-full h-full flex flex-col">
         {activeGame === 'game_archery' && (
           <ArrowArcheryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
         )}
         {activeGame === 'game_candy' && (
           <CandyCrushGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
         )}
+         </div>
+        ) : (
+        <div className="w-full h-full overflow-y-auto overscroll-contain">
+         <div className="w-full max-w-md mx-auto min-h-full flex flex-col px-4 py-3 pb-10"> 
         {activeGame === 'game_memory' && (
-          <div className="flex-1 flex flex-col items-center justify-center p-3">
             <MemoryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-          </div>
         )}
         {activeGame === 'game_2048' && (
-          <div className="flex-1 flex flex-col items-center justify-center p-3">
             <Game2048 onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-          </div>
         )}
         {activeGame === 'game_carrace' && (
-          <div className="flex-1 flex flex-col items-center justify-center p-3">
             <CarRaceGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-          </div>
         )}
         {activeGame === 'game_tubesort' && (
-          <div className="flex-1 flex flex-col items-center justify-center p-3">
             <ColorTubeSort
               onBack={handleBackToHub}
               onFinished={handleLevelFinished}
               onGameComplete={() => handleLevelFinished(55, '0.000020')}
               userId={userId}
             />
-          </div>
+        )}
+         </div>
+         </div>
         )}
       </div>
     );
