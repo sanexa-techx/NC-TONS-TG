@@ -10,6 +10,7 @@ import { LegalModal } from '../components/LegalModal.js';
 import WithdrawalLimitsCard from '../components/WithdrawalLimitsCard.js';
 import { WalletVerificationCard } from '../components/WalletVerificationCard.js';
 import { NcTonSwapCard } from '../components/NcTonSwapCard.js';
+import { useLanguage } from '../i18n/LanguageContext.js';
 
 interface WalletPageProps {
   tonBalance: string;
@@ -28,6 +29,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   ncBalance = '0',
   minedNcBalance = '0',
 }) => {
+  const { t } = useLanguage();
   const connectedAddress = useTonAddress();
   const [tonAddress, setTonAddress] = useState<string>('');
   const [tonAmount, setTonAmount] = useState<string>('');
@@ -75,7 +77,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     }
   );
 
-  // Auto-fill connected TON address if available
+  // Auto-fill connected GRAM address if available
   useEffect(() => {
     if (connectedAddress) {
       setTonAddress(connectedAddress);
@@ -118,17 +120,17 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     if (!isAccountVerified) {
       setStatusMessage({
         type: 'error',
-        text: 'Account verification required! Please pay the one-time 0.05 TON anti-bot fee above to unlock withdrawals.',
+        text: 'Account verification required! Please pay the one-time 0.05 GRAM anti-bot fee above to unlock withdrawals.',
       });
       return;
     }
 
     const amountNum = parseFloat(tonAmount);
-    if (amountNum < minWithdrawTon) { setStatusMessage({ type: 'error', text: `Minimum withdrawal is ${minWithdrawTon} TON.` }); return; }
+    if (amountNum < minWithdrawTon) { setStatusMessage({ type: 'error', text: `Minimum withdrawal is ${minWithdrawTon} GRAM.` }); return; }
     if (levelStatus && !levelStatus.canWithdrawOverHalfTon && amountNum > 0.5) {
       setStatusMessage({
         type: 'error',
-        text: 'Level 2 required to withdraw more than 0.5 TON! Watch 50 ads today in Missions to level up.',
+        text: 'Level 2 required to withdraw more than 0.5 GRAM! Watch 50 ads today in Missions to level up.',
       });
       return;
     }
@@ -163,12 +165,12 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   const handleSetMax = () => {
     const balNum = parseFloat(tonBalance);
     if (balNum > 0) {
-      // If Level 1, limit MAX to 0.5 TON
+      // If Level 1, limit MAX to 0.5 GRAM
       if (levelStatus && !levelStatus.canWithdrawOverHalfTon && balNum > 0.5) {
         setTonAmount('0.5000');
         setStatusMessage({
           type: 'error',
-          text: 'Notice: Level 1 payout cap is 0.5 TON. Amount set to 0.5000 TON. Level up to Level 2 to withdraw your entire balance!',
+          text: 'Notice: Level 1 payout cap is 0.5 GRAM. Amount set to 0.5000 GRAM. Level up to Level 2 to withdraw your entire balance!',
         });
       } else {
         setTonAmount(balNum.toFixed(4));
@@ -185,12 +187,12 @@ export const WalletPage: React.FC<WalletPageProps> = ({
             <Wallet size={18} />
           </div>
           <div>
-            <h2 className="text-base font-black text-white">Wallet &amp; Payouts</h2>
-            <p className="text-[11px] text-slate-400">Withdraw mined TON to your wallet</p>
+            <h2 className="text-base font-black text-white">{t.wallet.title}</h2>
+            <p className="text-[11px] text-slate-400">{t.wallet.subtitle}</p>
           </div>
         </div>
 
-        {/* TON Connect Button */}
+        {/* GRAM Connect Button */}
         <div>
           <TonConnectButton className="scale-90" />
         </div>
@@ -200,16 +202,16 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       <div className="w-full btn-cobalt-glass rounded-2xl p-4 border-2 border-blue-400/90 shadow-[0_0_26px_rgba(37,99,235,0.45)] backdrop-blur-md flex items-center justify-between mb-2.5">
         <div>
           <div className="flex items-center gap-1.5">
-            <p className="text-[10px] uppercase font-black text-blue-200 tracking-wider">Withdrawable $TON</p>
-            <span className="px-1.5 py-0.5 rounded-md bg-blue-500/30 border border-blue-300/50 text-[9px] font-mono font-bold text-white">PAYOUT READY</span>
+            <p className="text-[10px] uppercase font-black text-blue-200 tracking-wider">{t.wallet.withdrawableGram}</p>
+            <span className="px-1.5 py-0.5 rounded-md bg-blue-500/30 border border-blue-300/50 text-[9px] font-mono font-bold text-white">{t.wallet.payoutReady}</span>
           </div>
           <div className="text-2xl font-black font-mono text-white tracking-tight mt-1 drop-shadow-[0_0_12px_rgba(59,130,246,0.85)] flex items-baseline gap-1.5">
             <span>{Number(tonBalance || 0).toFixed(4)}</span>
-            <span className="text-xs text-blue-300">TON</span>
+            <span className="text-xs text-blue-300">GRAM</span>
           </div>
         </div>
         <div className="w-11 h-11 rounded-2xl bg-blue-500/30 border border-blue-300 flex items-center justify-center shadow-[0_0_18px_rgba(59,130,246,0.7)] animate-pulse">
-          <span className="text-xl">💎</span>
+          <TonIcon className="w-7 h-7" />
         </div>
       </div>
 
@@ -217,25 +219,26 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       <div className="w-full grid grid-cols-2 gap-2.5 mb-3">
         <div className="rounded-2xl p-3 bg-emerald-950/60 border-2 border-emerald-400/80 shadow-[0_0_18px_rgba(16,185,129,0.3)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[9px] font-mono font-black uppercase text-emerald-300">Mined $NC</span>
-            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[8px] font-mono font-bold text-emerald-200">SWAPPABLE</span>
+            <span className="text-[9px] font-mono font-black uppercase text-emerald-300">{t.wallet.minedNc}</span>
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[8px] font-mono font-bold text-emerald-200">{t.wallet.swappable}</span>
           </div>
-          <div className="text-lg font-black font-mono text-white mt-1">
-            {Number(minedNcBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+          <div className="text-lg font-black font-mono text-white mt-1 flex items-center gap-1.5">
+            <NcIcon className="w-4 h-4 shrink-0" />
+            <span>{Number(minedNcBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
           </div>
-          <span className="text-[9px] text-emerald-300/90 font-mono">Convert to $TON below</span>
+          <span className="text-[9px] text-emerald-300/90 font-mono">{t.wallet.convertToGram}</span>
         </div>
 
         <div className="rounded-2xl p-3 bg-amber-950/50 border border-amber-400/60 shadow-[0_0_14px_rgba(245,158,11,0.2)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[9px] font-mono font-black uppercase text-amber-300">Fuel $NC</span>
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[8px] font-mono font-bold text-amber-200">MINING</span>
+            <span className="text-[9px] font-mono font-black uppercase text-amber-300">{t.wallet.fuelNc}</span>
+            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[8px] font-mono font-bold text-amber-200">{t.wallet.miningTag}</span>
           </div>
           <div className="text-lg font-black font-mono text-amber-100 mt-1 flex items-center gap-1">
             <NcIcon className="w-3.5 h-3.5 text-amber-300" />
             <span>{Number(ncBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
           </div>
-          <span className="text-[9px] text-amber-300/85 font-mono">Powers your Mining Rig</span>
+          <span className="text-[9px] text-amber-300/85 font-mono">{t.wallet.powersRig}</span>
         </div>
       </div>
 
@@ -251,7 +254,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
         </div>
         <div className="p-2 rounded-xl border bg-blue-500/15 border-blue-400/60 text-blue-200 text-center">
           <div className="text-[9px] font-mono uppercase opacity-80">3. Min Payout</div>
-          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{minWithdrawTon} TON</div>
+          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{minWithdrawTon} GRAM</div>
         </div>
       </div>
 
@@ -264,7 +267,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       <div className="w-full obsidian-card p-4 rounded-2xl border-2 border-blue-400/45 shadow-[0_0_24px_rgba(37,99,235,0.2)] mb-6">
         <h3 className="text-xs font-black font-mono uppercase text-white mb-3 flex items-center space-x-1.5">
           <ArrowDownRight size={16} className="text-blue-400" />
-          <span>Request TON Payout</span>
+          <span>Request GRAM Payout</span>
         </h3>
 
         {statusMessage && (
@@ -344,13 +347,13 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                 <div className="font-bold text-[11px] flex items-center gap-1.5">
                   <span className="text-white">Rig Level {levelStatus.currentLevel} Payout Tier</span>
                   <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-slate-950/70 border border-white/10 text-white font-semibold">
-                    {levelStatus.canWithdrawOverHalfTon ? 'UNLIMITED' : 'MAX 0.5 TON'}
+                    {levelStatus.canWithdrawOverHalfTon ? 'UNLIMITED' : 'MAX 0.5 GRAM'}
                   </span>
                 </div>
                 <div className="text-[10px] opacity-80 mt-0.5 text-slate-300">
                   {levelStatus.canWithdrawOverHalfTon
-                    ? 'High-Roller VIP unlocked: Withdraw any amount over 0.5 TON'
-                    : `Level 1 payout limit: 0.5 TON max (${levelStatus.adsWatchedToday}/50 ads today to unlock Level 2)`}
+                    ? 'High-Roller VIP unlocked: Withdraw any amount over 0.5 GRAM'
+                    : `Level 1 payout limit: 0.5 GRAM max (${levelStatus.adsWatchedToday}/50 ads today to unlock Level 2)`}
                 </div>
               </div>
             </div>
@@ -364,7 +367,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-[11px] font-mono text-slate-300 font-semibold uppercase">
-                TON Wallet Address
+                GRAM Wallet Address
               </label>
               {connectedAddress && (
                 <span className="text-[10px] text-blue-400 font-mono font-bold">Connected</span>
@@ -383,7 +386,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-[11px] font-mono text-slate-300 font-semibold uppercase">
-                Amount (Min: {minWithdrawTon} TON • {levelStatus?.canWithdrawOverHalfTon ? 'Max: Unlimited' : 'Tier 1 Max: 0.5 TON'})
+                Amount (Min: {minWithdrawTon} GRAM • {levelStatus?.canWithdrawOverHalfTon ? 'Max: Unlimited' : 'Tier 1 Max: 0.5 GRAM'})
               </label>
               <button
                 type="button"
@@ -406,12 +409,12 @@ export const WalletPage: React.FC<WalletPageProps> = ({
               />
               <span className="absolute right-3 top-2.5 text-xs font-mono text-slate-400 flex items-center space-x-1">
                 <TonIcon className="w-3.5 h-3.5" />
-                <span className="text-slate-300 font-semibold">TON</span>
+                <span className="text-slate-300 font-semibold">GRAM</span>
               </span>
             </div>
           </div>
 
-          {/* Wallet Verification Card: 0.05 TON Anti-Bot Fee & Unlock Gate */}
+          {/* Wallet Verification Card: 0.05 GRAM Anti-Bot Fee & Unlock Gate */}
           <WalletVerificationCard
             userId={userId}
             isVerified={isAccountVerified}
@@ -441,10 +444,10 @@ export const WalletPage: React.FC<WalletPageProps> = ({
             ) : !isAccountVerified ? (
               <>
                 <Lock size={15} />
-                <span>Locked • Complete 0.05 TON Verification</span>
+                <span>Locked • Complete 0.05 GRAM Verification</span>
               </>
             ) : (
-              <span>Withdraw TON Now</span>
+              <span>{t.wallet.withdrawNow}</span>
             )}
           </button>
         </form>
@@ -484,7 +487,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                 <div>
                   <div className="font-mono font-bold text-white flex items-center space-x-1.5">
                     <TonIcon className="w-3.5 h-3.5" />
-                    <span>{record.tonAmount} TON</span>
+                    <span>{record.tonAmount} GRAM</span>
                     <span className="text-[10px] text-slate-400 font-normal">
                       #{record.id}
                     </span>
