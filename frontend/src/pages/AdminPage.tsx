@@ -22,8 +22,8 @@ import {
 import { TonIcon, NcIcon } from '../components/icons/index.js';
 import { AdminPromoManager } from '../components/admin/AdminPromoManager.js';
 
-export const AdminPage: React.FC = () => {
-  const [adminTab, setAdminTab] = useState<'rewards' | 'missions' | 'promos' | 'settings'>('settings');
+export const AdminPage: React.FC<{ embeddedRatesOnly?: boolean }> = ({ embeddedRatesOnly = false }) => {
+  const [adminTab, setAdminTab] = useState<'rewards' | 'missions' | 'promos' | 'settings'>(embeddedRatesOnly ? 'rewards' : 'settings');
   const [uiTheme, setUiTheme] = useState<UiTheme>('obsidian');
   const [adSec, setAdSec] = useState('60');
   const [minWd, setMinWd] = useState('0.10');
@@ -241,9 +241,9 @@ export const AdminPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col items-center w-full max-w-md mx-auto px-4 pb-24 pt-2">
+    <div className={embeddedRatesOnly ? "flex flex-col items-center w-full" : "flex flex-col items-center w-full max-w-md mx-auto px-4 pb-24 pt-2"}>
       {/* Header */}
-      <div className="w-full flex items-center justify-between py-2 mb-3">
+      {!embeddedRatesOnly && ( <div className="w-full flex items-center justify-between py-2 mb-3">
         <div className="flex items-center space-x-2">
           <div className="w-8 h-8 rounded-xl bg-cyber-red/20 flex items-center justify-center text-cyber-red shadow-glow-red/20">
             <Shield size={18} />
@@ -257,7 +257,7 @@ export const AdminPage: React.FC = () => {
         <div className="px-2 py-0.5 rounded-lg bg-cyber-red/20 border border-cyber-red/40 text-[10px] font-mono font-bold text-cyber-red uppercase">
           ROOT
         </div>
-      </div>
+      </div> )}
 
       {feedback && (
         <div
@@ -273,7 +273,7 @@ export const AdminPage: React.FC = () => {
       )}
 
       {/* Stats Summary */}
-      {stats && (
+      {!embeddedRatesOnly && stats && (
         <div className="w-full grid grid-cols-3 gap-2 mb-4">
           <div className="bg-slate-900/80 backdrop-blur-xl p-2.5 rounded-xl border border-white/10 text-center shadow-lg">
             <div className="text-[10px] text-slate-400 font-mono">USERS</div>
@@ -295,7 +295,7 @@ export const AdminPage: React.FC = () => {
       )}
 
       {/* Navigation Sub-Tabs */}
-      <div className="w-full grid grid-cols-4 gap-1.5 p-1 bg-slate-950/70 border border-white/10 rounded-xl mb-4">
+      {!embeddedRatesOnly && ( <div className="w-full grid grid-cols-4 gap-1.5 p-1 bg-slate-950/70 border border-white/10 rounded-xl mb-4">
         <button
           onClick={() => setAdminTab('settings')}
           className={`py-2 px-1 text-center rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center space-x-1.5 ${
@@ -342,7 +342,7 @@ export const AdminPage: React.FC = () => {
           <PlusCircle size={13} />
           <span>Missions</span>
         </button>
-      </div>
+      </div> )}
 
       {/* Tab: UI & Rules */}
       {adminTab === 'settings' && (

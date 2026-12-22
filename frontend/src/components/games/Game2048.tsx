@@ -83,35 +83,36 @@ function hasMovesLeft(board: Board): boolean {
   return false;
 }
 
-// Cyberpunk tile styling based on value
+// Vibrant, colorful glossy tile styling based on value
 function getTileStyle(val: number): { bg: string; text: string; shadow: string } {
   switch (val) {
     case 2:
-      return { bg: 'bg-slate-800/80 border-slate-700', text: 'text-slate-200', shadow: '' };
+      return { bg: 'bg-gradient-to-br from-sky-400 to-blue-600 border-sky-200/70', text: 'text-white font-extrabold drop-shadow', shadow: 'shadow-md shadow-sky-500/40' };
     case 4:
-      return { bg: 'bg-cyan-950/70 border-cyan-800', text: 'text-cyan-300', shadow: 'shadow-sm' };
+      return { bg: 'bg-gradient-to-br from-teal-400 to-emerald-600 border-teal-200/70', text: 'text-white font-extrabold drop-shadow', shadow: 'shadow-md shadow-emerald-500/40' };
     case 8:
-      return { bg: 'bg-cyan-900/80 border-cyan-500', text: 'text-cyan-200', shadow: 'shadow-glow-cyan/30' };
+      return { bg: 'bg-gradient-to-br from-amber-400 to-orange-500 border-amber-200/80', text: 'text-white font-extrabold drop-shadow', shadow: 'shadow-lg shadow-orange-500/50' };
     case 16:
-      return { bg: 'bg-blue-900/80 border-blue-500', text: 'text-blue-200', shadow: 'shadow-glow-blue/40' };
+      return { bg: 'bg-gradient-to-br from-orange-500 to-rose-600 border-orange-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-rose-500/50' };
     case 32:
-      return { bg: 'bg-indigo-900/80 border-indigo-400', text: 'text-indigo-200', shadow: 'shadow-glow-blue/50' };
+      return { bg: 'bg-gradient-to-br from-rose-500 to-pink-600 border-pink-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-pink-500/55' };
     case 64:
-      return { bg: 'bg-purple-900/80 border-purple-400', text: 'text-purple-200', shadow: 'shadow-purple-500/50' };
+      return { bg: 'bg-gradient-to-br from-fuchsia-500 to-purple-600 border-fuchsia-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-fuchsia-500/60' };
     case 128:
-      return { bg: 'bg-fuchsia-900/80 border-fuchsia-400', text: 'text-fuchsia-200 font-bold', shadow: 'shadow-fuchsia-500/60' };
+      return { bg: 'bg-gradient-to-br from-violet-500 to-indigo-600 border-violet-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-violet-500/65' };
     case 256:
-      return { bg: 'bg-amber-900/80 border-amber-400', text: 'text-amber-200 font-bold', shadow: 'shadow-glow-gold/60' };
+      return { bg: 'bg-gradient-to-br from-cyan-400 to-blue-600 border-cyan-200/90', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-cyan-400/70' };
     case 512:
-      return { bg: 'bg-yellow-800/90 border-yellow-300', text: 'text-yellow-100 font-extrabold', shadow: 'shadow-glow-gold/80' };
+      return { bg: 'bg-gradient-to-br from-lime-400 to-emerald-600 border-lime-200/90', text: 'text-slate-950 font-black', shadow: 'shadow-lg shadow-lime-400/75' };
     case 1024:
-      return { bg: 'bg-emerald-900/90 border-emerald-400', text: 'text-emerald-100 font-black text-xl', shadow: 'shadow-emerald-500/80' };
+      return { bg: 'bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 border-yellow-100', text: 'text-slate-950 font-black text-xl', shadow: 'shadow-xl shadow-amber-400/80' };
     case 2048:
-      return { bg: 'bg-gradient-to-tr from-cyber-cyan to-cyber-gold border-white', text: 'text-slate-950 font-black text-xl animate-pulse', shadow: 'shadow-glow-cyan' };
+      return { bg: 'bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 border-white', text: 'text-slate-950 font-black text-xl animate-pulse', shadow: 'shadow-xl shadow-amber-300/90' };
     default:
-      return { bg: 'bg-slate-900/90 border-cyber-border', text: 'text-white font-black', shadow: '' };
+      return { bg: 'bg-gradient-to-br from-purple-600 via-pink-500 to-yellow-400 border-white', text: 'text-white font-black drop-shadow', shadow: 'shadow-xl shadow-pink-500/80' };
   }
 }
+
 
 export const Game2048: React.FC<Game2048Props> = ({ onBack, onFinished, userId }) => {
   const { haptic } = useTelegram();

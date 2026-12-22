@@ -90,6 +90,7 @@ export async function createAdminMission(req: Request, res: Response) {
       priority,
       requiresProof,
       proofInstructions,
+      repeatIntervalMinutes,
     } = req.body;
 
     if (!title || !description || !actionUrl) {
@@ -117,6 +118,11 @@ export async function createAdminMission(req: Request, res: Response) {
       },
     });
 
+    const repeatMins = Math.max(0, Number(repeatIntervalMinutes || 0));
+    if (pool && repeatMins > 0) {
+      await pool.query('UPDATE dynamic_missions SET repeat_interval_minutes = $1 WHERE id = $2', [repeatMins, mission.id]).catch(() => {});
+    }
+
     return res.json({ success: true, mission });
   } catch (err) {
     console.error('Error creating admin mission:', err);
@@ -127,9 +133,14 @@ export async function createAdminMission(req: Request, res: Response) {
 export async function updateAdminMission(req: Request, res: Response) {
   try {
     const missionId = parseInt(req.params.id, 10);
-    const { isActive, priority, ncReward, tonReward, targetUsers } = req.body;
+    const { title, description, actionUrl, telegramChatId, taskType, isActive, priority, ncReward, tonReward, targetUsers, repeatIntervalMinutes } = req.body;
 
     const data: any = {};
+    if (title !== undefined) data.title = title;
+    if (description !== undefined) data.description = description;
+    if (actionUrl !== undefined) data.action_url = actionUrl;
+    if (telegramChatId !== undefined) data.telegram_chat_id = telegramChatId || null;
+    if (taskType !== undefined) data.task_type = taskType;
     if (typeof isActive === 'boolean') data.is_active = isActive;
     if (priority !== undefined) data.priority = Number(priority);
     if (ncReward !== undefined) data.nc_reward = Number(ncReward);
@@ -140,6 +151,10 @@ export async function updateAdminMission(req: Request, res: Response) {
       where: { id: missionId },
       data,
     });
+
+    if (pool && repeatIntervalMinutes !== undefined) {
+      await pool.query('UPDATE dynamic_missions SET repeat_interval_minutes = $1 WHERE id = $2', [Math.max(0, Number(repeatIntervalMinutes || 0)), missionId]).catch(() => {});
+    }
 
     return res.json({ success: true, mission: updated });
   } catch (err) {
@@ -162,6 +177,16 @@ export async function getAdminMissions(req: Request, res: Response) {
       }
     }
 
+    const repeatMap = new Map<number, number>();
+    if (pool) {
+      try {
+        const repRes = await pool.query('SELECT id, COALESCE(repeat_interval_minutes, 0) AS repeat_interval_minutes FROM dynamic_missions');
+        for (const r of repRes.rows) {
+          repeatMap.set(Number(r.id), Number(r.repeat_interval_minutes || 0));
+        }
+      } catch (e) {}
+    }
+
     const missions = (rawMissions || []).map((m: any) => ({
       id: m.id,
       title: m.title,
@@ -179,6 +204,7 @@ export async function getAdminMissions(req: Request, res: Response) {
       requiresProof: Boolean(m.requires_proof || m.requiresProof),
       proofInstructions: m.proof_instructions || m.proofInstructions,
       createdAt: m.created_at || m.createdAt,
+      repeatIntervalMinutes: repeatMap.get(Number(m.id)) ?? Number(m.repeat_interval_minutes || 0),
     }));
 
     return res.json({ success: true, missions });
@@ -501,10 +527,11 @@ export async function getAdminPlayers(_req: Request, res: Response) {
   try {
     const result = await pool.query(`
       SELECT u.id, u.username, u.first_name, u.ton_balance, u.nc_balance, COALESCE(u.mined_nc_balance, 0) AS mined_nc_balance,
-        u.is_verified, u.is_banned, u.ban_reason, COALESCE(u.warning_count, 0) AS warning_count, u.last_active_at, u.updated_at,
-        (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.device_id = d2.device_id WHERE d1.user_id = u.id) AS device_acct_count,
+        u.is_verified, u.is_banned, u.ban_reason, COALESCE(u.warning_count, 0) AS warning_count,
+        u.created_at, COALESCE(u.last_seen_at, u.last_sync_at, u.updated_at, u.created_at) AS last_active_ts,
+        (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.device_hash = d2.device_hash WHERE d1.user_id = u.id) AS device_acct_count,
         (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.ip_address = d2.ip_address WHERE d1.user_id = u.id AND d1.ip_address IS NOT NULL) AS ip_acct_count
-      FROM users u ORDER BY COALESCE(u.last_active_at, u.updated_at) DESC NULLS LAST LIMIT 500
+      FROM users u ORDER BY COALESCE(u.last_seen_at, u.last_sync_at, u.updated_at, u.created_at) DESC NULLS LAST LIMIT 500
     `);
     const now = Date.now();
     let verified = 0, online = 0, red = 0, yellow = 0, green = 0;
@@ -514,10 +541,23 @@ export async function getAdminPlayers(_req: Request, res: Response) {
       const riskColor = devCount > 1 ? 'red' : ipCount > 1 ? 'yellow' : 'green';
       if (riskColor === 'red') red++; else if (riskColor === 'yellow') yellow++; else green++;
       if (r.is_verified) verified++;
-      const lastActive = r.last_active_at || r.updated_at;
+      const lastActive = r.last_active_ts;
       const isOnline = lastActive ? (now - new Date(lastActive).getTime()) <= 5 * 60 * 1000 : false;
       if (isOnline) online++;
-      return { ...r, device_acct_count: devCount, ip_acct_count: ipCount, riskColor, isOnline };
+      return {
+        id: String(r.id),
+        firstName: r.first_name || '',
+        username: r.username || '',
+        isVerified: Boolean(r.is_verified),
+        isBanned: Boolean(r.is_banned),
+        banReason: r.ban_reason || null,
+        warningCount: Number(r.warning_count || 0),
+        flag: riskColor,
+        deviceAccounts: devCount,
+        ipAccounts: ipCount,
+        isOnline,
+        joinedAt: r.created_at,
+      };
     });
     return res.json({ summary: { total: players.length, verified, online, red, yellow, green }, players });
   } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to fetch players' }); }
@@ -526,12 +566,10 @@ export async function getAdminPlayers(_req: Request, res: Response) {
 export async function warnAdminPlayer(req: Request, res: Response) {
   try {
     const id = req.params.id;
-    const message = String(req.body?.message || 'Fair-play warning from admin.').trim();
+    const message = String(req.body?.reason || req.body?.message || 'Fair-play warning from admin.').trim();
     const upd = await pool.query(`UPDATE users SET warning_count = COALESCE(warning_count, 0) + 1, updated_at = NOW() WHERE id = $1 RETURNING id, warning_count`, [id]);
     if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
-    try { await bot?.telegram?.sendMessage(id, `⚠️ <b>Warning from Admin</b>
-
-${message}`, { parse_mode: 'HTML' }); } catch {}
+    try { await bot?.telegram?.sendMessage(id, `⚠️ <b>Warning from Admin</b>\n\n${message}`, { parse_mode: 'HTML' }); } catch {}
     return res.json({ success: true, player: upd.rows[0] });
   } catch (err: any) { return res.status(500).json({ error: err?.message || 'Failed to warn player' }); }
 }

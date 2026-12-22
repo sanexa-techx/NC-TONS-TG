@@ -2036,7 +2036,8 @@ export async function connectDB() {
             last_sent_at TIMESTAMP WITH TIME ZONE DEFAULT NULL,
             created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
           );
-
+      ALTER TABLE dynamic_missions ADD COLUMN IF NOT EXISTS repeat_interval_minutes INT DEFAULT 0;
+      
           CREATE TABLE IF NOT EXISTS channel_reaction_logs (
             id SERIAL PRIMARY KEY,
             user_id BIGINT NOT NULL,
