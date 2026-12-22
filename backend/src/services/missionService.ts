@@ -52,20 +52,34 @@ export class MissionService {
   static async getAvailableMissions(userId: bigint) {
     const claims = await prisma.missionClaim.findMany({
       where: { user_id: userId },
-      select: { mission_id: true },
+      select: { mission_id: true, claimed_at: true },
     });
 
     const claimedMissionIds = new Set(claims.map((c) => c.mission_id));
+    const lastClaimMap = new Map<number, Date>();
+    for (const c of claims) {
+      if (c.claimed_at) {
+        const dt = new Date(c.claimed_at);
+        const prev = lastClaimMap.get(c.mission_id);
+        if (!prev || dt > prev) lastClaimMap.set(c.mission_id, dt);
+      }
+    }
 
     // Also check user_mission_claims table if present
     if (pool) {
       try {
         const altClaims = await pool.query(
-          'SELECT mission_id FROM user_mission_claims WHERE user_id = $1',
+          'SELECT mission_id, claimed_at FROM user_mission_claims WHERE user_id = $1',
           [userId.toString()]
         );
         for (const row of altClaims.rows) {
-          claimedMissionIds.add(Number(row.mission_id));
+          const mId = Number(row.mission_id);
+          claimedMissionIds.add(mId);
+          if (row.claimed_at) {
+            const dt = new Date(row.claimed_at);
+            const prev = lastClaimMap.get(mId);
+            if (!prev || dt > prev) lastClaimMap.set(mId, dt);
+          }
         }
       } catch (e) {}
     }
@@ -100,7 +114,29 @@ export class MissionService {
       orderBy: [{ priority: 'desc' }, { created_at: 'desc' }],
     });
 
-    return missions.map((m: any) => ({
+    const repeatMap = new Map<number, number>();
+    if (pool) {
+      try {
+        const repRes = await pool.query(
+          'SELECT id, COALESCE(repeat_interval_minutes, 0) AS repeat_interval_minutes FROM dynamic_missions WHERE is_active = TRUE'
+        );
+        for (const r of repRes.rows) {
+          repeatMap.set(Number(r.id), Number(r.repeat_interval_minutes || 0));
+        }
+      } catch (e) {}
+    }
+
+    return missions.map((m: any) => {
+      const repeatIntervalMinutes = repeatMap.get(m.id) || 0;
+      const lastClaim = lastClaimMap.get(m.id);
+      let isCompleted = claimedMissionIds.has(m.id);
+      if (isCompleted && repeatIntervalMinutes > 0 && lastClaim) {
+        const elapsedMins = (Date.now() - lastClaim.getTime()) / 60000;
+        if (elapsedMins >= repeatIntervalMinutes) {
+          isCompleted = false;
+        }
+      }
+      return {
       id: m.id,
       title: m.title,
       description: m.description,
@@ -112,12 +148,14 @@ export class MissionService {
       tonReward: m.ton_reward.toFixed(6),
       targetUsers: m.target_users,
       completedCount: m.completed_count,
-      isCompleted: claimedMissionIds.has(m.id),
+      isCompleted,
+        repeatIntervalMinutes,
       isSoldOut: m.target_users !== null && m.completed_count >= m.target_users,
       requiresProof: Boolean(m.requires_proof || m.task_type === 'screenshot_social'),
       proofInstructions: m.proof_instructions || 'Upload a screenshot showing you followed/subscribed',
       proofStatus: proofStatusMap.get(m.id) || null,
-    }));
+    };
+    });
   }
 
   /**
@@ -140,7 +178,20 @@ export class MissionService {
       throw new Error('Mission reward budget has been exhausted');
     }
 
-    // 1. Check if user already claimed
+    // 1. Check repeat interval and if user already claimed
+    let repeatIntervalMinutes = 0;
+    if (pool) {
+      try {
+        const repRes = await pool.query(
+          'SELECT COALESCE(repeat_interval_minutes, 0) AS repeat_interval_minutes FROM dynamic_missions WHERE id = $1',
+          [missionId]
+        );
+        if (repRes.rows.length > 0) {
+          repeatIntervalMinutes = Number(repRes.rows[0].repeat_interval_minutes || 0);
+        }
+      } catch (e) {}
+    }
+    let lastClaimAt: Date | null = null;
     const existingClaim = await prisma.missionClaim.findUnique({
       where: {
         user_id_mission_id: {
@@ -151,16 +202,37 @@ export class MissionService {
     });
 
     if (existingClaim) {
-      throw new Error('Mission already claimed by user');
+      lastClaimAt = existingClaim.claimed_at ? new Date(existingClaim.claimed_at) : null;
+      if (repeatIntervalMinutes > 0 && lastClaimAt) {
+        const elapsedMins = (Date.now() - lastClaimAt.getTime()) / 60000;
+        if (elapsedMins < repeatIntervalMinutes) {
+          throw new Error(`Mission on cooldown. You can repeat this mission in ${Math.ceil(repeatIntervalMinutes - elapsedMins)} min(s).`);
+        }
+        await prisma.missionClaim.delete({ where: { id: existingClaim.id } });
+      } else {
+        throw new Error('Mission already claimed by user');
+      }
     }
 
     if (pool) {
       const altCheck = await pool.query(
-        'SELECT id FROM user_mission_claims WHERE user_id = $1 AND mission_id = $2',
+        'SELECT id, claimed_at FROM user_mission_claims WHERE user_id = $1 AND mission_id = $2',
         [userId.toString(), missionId]
       );
       if (altCheck.rows.length > 0) {
-        throw new Error('Mission already claimed by user');
+        lastClaimAt = altCheck.rows[0].claimed_at ? new Date(altCheck.rows[0].claimed_at) : lastClaimAt;
+        if (repeatIntervalMinutes > 0 && lastClaimAt) {
+          const elapsedMins = (Date.now() - lastClaimAt.getTime()) / 60000;
+          if (elapsedMins < repeatIntervalMinutes) {
+            throw new Error(`Mission on cooldown. You can repeat this mission in ${Math.ceil(repeatIntervalMinutes - elapsedMins)} min(s).`);
+          }
+          await pool.query(
+            'DELETE FROM user_mission_claims WHERE user_id = $1 AND mission_id = $2',
+            [userId.toString(), missionId]
+          );
+        } else {
+          throw new Error('Mission already claimed by user');
+        }
       }
     }
 
@@ -180,7 +252,42 @@ export class MissionService {
       }
     }
 
-    if (mission.task_type === 'telegram_join' || targetChatId) {
+    if (mission.task_type === 'telegram_reaction') {
+      if (!pool) {
+        throw new Error('Reaction verification database is unavailable.');
+      }
+      let targetMsgId: number | null = null;
+      if (mission.action_url) {
+        const postMatch = mission.action_url.match(/(?:t\.me|telegram\.me)\/([\w_]+)\/(\d+)/i);
+        if (postMatch) {
+          if (!targetChatId) targetChatId = `@${postMatch[1]}`;
+          targetMsgId = parseInt(postMatch[2], 10);
+        }
+      }
+      const params: any[] = [userId.toString()];
+      const clauses: string[] = ['user_id = $1'];
+      if (targetChatId) {
+        params.push(targetChatId.trim());
+        clauses.push(`LOWER(chat_id) = LOWER($${params.length})`);
+      }
+      if (targetMsgId && !isNaN(targetMsgId)) {
+        params.push(targetMsgId);
+        clauses.push(`message_id = $${params.length}`);
+      }
+      if (repeatIntervalMinutes > 0 && lastClaimAt) {
+        params.push(lastClaimAt.toISOString());
+        clauses.push(`created_at > $${params.length}`);
+      }
+      const rxRes = await pool.query(
+        `SELECT id, emoji FROM channel_reaction_logs WHERE ${clauses.join(' AND ')} ORDER BY created_at DESC LIMIT 1`,
+        params
+      );
+      if (rxRes.rows.length === 0) {
+        throw new Error('Reaction not detected yet! Please open the channel announcement post, tap any emoji reaction, then come back and tap Claim.');
+      }
+    }
+
+    if (mission.task_type === 'telegram_join' || (targetChatId && mission.task_type !== 'telegram_reaction')) {
       const chatToCheck = targetChatId || mission.telegram_chat_id;
       if (!chatToCheck) {
         throw new Error('Invalid Telegram channel configuration for this mission.');
