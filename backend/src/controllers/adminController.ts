@@ -468,7 +468,7 @@ export async function swapNcToTon(req: Request, res: Response) {
     const currentMinedNc = parseFloat(user.mined_nc_balance?.toString() || '0');
     if (currentMinedNc < ncAmount) return res.status(400).json({ error: `Insufficient mined $NC balance (${Math.floor(currentMinedNc)} mined NC available). Fuel $NC from missions/daily login can only be used for mining.` });
     const upd = await pool.query(
-      `UPDATE users SET mined_nc_balance = COALESCE(mined_nc_balance, 0) - $1, ton_balance = ton_balance + $2, updated_at = NOW() WHERE id = $3 RETURNING COALESCE(mined_nc_balance, 0) AS mined_nc_balance, nc_balance, ton_balance`,
+      `UPDATE users SET mined_nc_balance = COALESCE(mined_nc_balance, 0) - $1, ton_balance = ton_balance + $2 WHERE id = $3 RETURNING COALESCE(mined_nc_balance, 0) AS mined_nc_balance, nc_balance, ton_balance`,
       [ncAmount, tonCredit, userId]
     );
     const row = upd.rows[0];
@@ -506,8 +506,8 @@ export async function purchaseShopItem(req: Request, res: Response) {
     if (currentNc < item.costNc) return res.status(400).json({ error: `Need ${item.costNc} $NC for ${item.label}.` });
     const sql =
       itemId === 'capacity_plus4'
-        ? `UPDATE users SET nc_balance = nc_balance - $1, power_capacity_hours = LEAST(24, COALESCE(power_capacity_hours, 8) + 4), power_percentage = 100, updated_at = NOW() WHERE id = $2 RETURNING nc_balance, power_percentage, power_capacity_hours`
-        : `UPDATE users SET nc_balance = nc_balance - $1, power_percentage = 100, last_sync_at = NOW(), updated_at = NOW() WHERE id = $2 RETURNING nc_balance, power_percentage, power_capacity_hours`;
+        ? `UPDATE users SET nc_balance = nc_balance - $1, power_capacity_hours = LEAST(24, COALESCE(power_capacity_hours, 8) + 4), power_percentage = 100 WHERE id = $2 RETURNING nc_balance, power_percentage, power_capacity_hours`
+        : `UPDATE users SET nc_balance = nc_balance - $1, power_percentage = 100, last_sync_at = NOW() WHERE id = $2 RETURNING nc_balance, power_percentage, power_capacity_hours`;
     const upd = await pool.query(sql, [item.costNc, userId]);
     const row = upd.rows[0];
     return res.json({
@@ -528,10 +528,10 @@ export async function getAdminPlayers(_req: Request, res: Response) {
     const result = await pool.query(`
       SELECT u.id, u.username, u.first_name, u.ton_balance, u.nc_balance, COALESCE(u.mined_nc_balance, 0) AS mined_nc_balance,
         u.is_verified, u.is_banned, u.ban_reason, COALESCE(u.warning_count, 0) AS warning_count,
-        u.created_at, COALESCE(u.last_seen_at, u.last_sync_at, u.updated_at, u.created_at) AS last_active_ts,
+        u.created_at, COALESCE(u.last_seen_at, u.last_sync_at, u.created_at) AS last_active_ts,
         (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.device_hash = d2.device_hash WHERE d1.user_id = u.id) AS device_acct_count,
         (SELECT COUNT(DISTINCT d2.user_id)::int FROM user_devices d1 JOIN user_devices d2 ON d1.ip_address = d2.ip_address WHERE d1.user_id = u.id AND d1.ip_address IS NOT NULL) AS ip_acct_count
-      FROM users u ORDER BY COALESCE(u.last_seen_at, u.last_sync_at, u.updated_at, u.created_at) DESC NULLS LAST LIMIT 500
+      FROM users u ORDER BY COALESCE(u.last_seen_at, u.last_sync_at, u.created_at) DESC NULLS LAST LIMIT 500
     `);
     const now = Date.now();
     let verified = 0, online = 0, red = 0, yellow = 0, green = 0;
@@ -567,7 +567,7 @@ export async function warnAdminPlayer(req: Request, res: Response) {
   try {
     const id = req.params.id;
     const message = String(req.body?.reason || req.body?.message || 'Fair-play warning from admin.').trim();
-    const upd = await pool.query(`UPDATE users SET warning_count = COALESCE(warning_count, 0) + 1, updated_at = NOW() WHERE id = $1 RETURNING id, warning_count`, [id]);
+    const upd = await pool.query(`UPDATE users SET warning_count = COALESCE(warning_count, 0) + 1 WHERE id = $1 RETURNING id, warning_count`, [id]);
     if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
     try { await bot?.telegram?.sendMessage(id, `⚠️ <b>Warning from Admin</b>\n\n${message}`, { parse_mode: 'HTML' }); } catch {}
     return res.json({ success: true, player: upd.rows[0] });
@@ -579,7 +579,7 @@ export async function banAdminPlayer(req: Request, res: Response) {
     const id = req.params.id;
     const isBanned = req.body?.ban !== undefined ? Boolean(req.body.ban) : (req.body?.isBanned !== undefined ? Boolean(req.body.isBanned) : true);
     const banReason = String(req.body?.reason || req.body?.banReason || 'Violation of Fair-Play Policy').trim();
-    const upd = await pool.query(`UPDATE users SET is_banned = $1, ban_reason = $2, updated_at = NOW() WHERE id = $3 RETURNING id, is_banned, ban_reason`, [isBanned, isBanned ? banReason : null, id]);
+    const upd = await pool.query(`UPDATE users SET is_banned = $1, ban_reason = $2 WHERE id = $3 RETURNING id, is_banned, ban_reason`, [isBanned, isBanned ? banReason : null, id]);
     if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
     try { await bot?.telegram?.sendMessage(id, isBanned ? `🚫 <b>Account Banned</b>\n\nReason: ${banReason}` : '✅ <b>Account Unbanned</b>\n\nYour account access has been restored.', { parse_mode: 'HTML' }); } catch {}
     return res.json({ success: true, player: upd.rows[0] });
