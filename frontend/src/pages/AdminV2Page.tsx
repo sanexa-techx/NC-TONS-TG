@@ -51,7 +51,7 @@ export const AdminV2Page: React.FC = () => {
       {tab === 'missions' && <AdminMissionsTab onFeedback={setFeedback} />}
       {tab === 'bot' && <AdminBotAutoTab onFeedback={setFeedback} />}
       {tab === 'promos' && <AdminPromoManager />}
-      {tab === 'rates' && <AdminPage />}
+      {tab === 'rates' && <AdminPage embeddedRatesOnly />}
     </div>
   );
 };
