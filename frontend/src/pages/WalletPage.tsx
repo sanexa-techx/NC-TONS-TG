@@ -42,6 +42,8 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   const [levelStatus, setLevelStatus] = useState<LevelStatusResponse | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null);
   const [isAccountVerified, setIsAccountVerified] = useState<boolean>(false);
+  const [verifyFeeTon, setVerifyFeeTon] = useState<string>('0.05');
+  const [isFirstWithdrawalEligible, setIsFirstWithdrawalEligible] = useState<boolean>(false);
   const [minWithdrawTon, setMinWithdrawTon] = useState<number>(0.1);
   const [ncPer001Ton, setNcPer001Ton] = useState<number>(10000);
 
@@ -49,8 +51,12 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     try {
       const data = await api.getAccountVerificationStatus(userId);
       setIsAccountVerified(Boolean(data.isVerified));
+      if (data?.feeTon) setVerifyFeeTon(String(data.feeTon));
+      if (typeof (data as any)?.isFirstWithdrawalEligible === 'boolean') {
+        setIsFirstWithdrawalEligible(Boolean((data as any).isFirstWithdrawalEligible));
+      }
       if ((data as any).minWithdrawalTon) setMinWithdrawTon(Number((data as any).minWithdrawalTon));
-      api.getAppSettings().then((s) => { if (s?.minWithdrawalTon) setMinWithdrawTon(Number(s.minWithdrawalTon)); if (s?.ncPer001Ton) setNcPer001Ton(Number(s.ncPer001Ton)); }).catch(() => {});
+      api.getAppSettings().then((s) => { if (s?.minWithdrawalTon) setMinWithdrawTon(Number(s.minWithdrawalTon)); if (s?.ncPer001Ton) setNcPer001Ton(Number(s.ncPer001Ton)); if ((s as any)?.walletVerificationFeeTon && !data?.feeTon) { setVerifyFeeTon(Number((s as any).walletVerificationFeeTon).toFixed(4).replace(/\.?0+$/, '')); } }).catch(() => {});
     } catch (e) {
       console.warn('Could not fetch account verification status:', e);
     }
@@ -112,21 +118,46 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     fetchVerification();
   }, [fetchHistory, fetchAdStatus, fetchWithdrawalStatus, fetchLevelStatus, fetchVerification]);
 
+  const hasNoPriorWithdrawal =
+    isFirstWithdrawalEligible ||
+    (!loadingHistory && history.filter((h) => h.status !== 'REJECTED').length === 0);
+  const parsedAmountNum = parseFloat(tonAmount);
+  const isFirstTestSelected =
+    hasNoPriorWithdrawal &&
+    !isNaN(parsedAmountNum) &&
+    Math.abs(parsedAmountNum - 0.001) < 0.00005;
+  const effectiveMinWithdraw = hasNoPriorWithdrawal ? 0.001 : minWithdrawTon;
+
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     triggerInterstitial('withdraw');
     setStatusMessage(null);
 
-    if (!isAccountVerified) {
+    const amountNum = parseFloat(tonAmount);
+    const isTestPayout =
+      hasNoPriorWithdrawal &&
+      !isNaN(amountNum) &&
+      Math.abs(amountNum - 0.001) < 0.00005;
+
+    if (!isAccountVerified && !isTestPayout) {
       setStatusMessage({
         type: 'error',
-        text: 'Account verification required! Please pay the one-time 0.05 GRAM anti-bot fee above to unlock withdrawals.',
+        text: hasNoPriorWithdrawal
+          ? `Account verification required! Pay the one-time ${verifyFeeTon} GRAM anti-bot fee above (or enter 0.001 GRAM for your first-time test payout).`
+          : `Account verification required! Please pay the one-time ${verifyFeeTon} GRAM anti-bot fee above to unlock withdrawals.`,
       });
       return;
     }
 
-    const amountNum = parseFloat(tonAmount);
-    if (amountNum < minWithdrawTon) { setStatusMessage({ type: 'error', text: `Minimum withdrawal is ${minWithdrawTon} GRAM.` }); return; }
+    if (isNaN(amountNum) || (!isTestPayout && amountNum < minWithdrawTon)) {
+      setStatusMessage({
+        type: 'error',
+        text: hasNoPriorWithdrawal
+          ? `Minimum withdrawal is ${minWithdrawTon} GRAM (or enter 0.001 GRAM for your first-time test payout).`
+          : `Minimum withdrawal is ${minWithdrawTon} GRAM.`,
+      });
+      return;
+    }
     if (levelStatus && !levelStatus.canWithdrawOverHalfTon && amountNum > 0.5) {
       setStatusMessage({
         type: 'error',
@@ -144,6 +175,8 @@ export const WalletPage: React.FC<WalletPageProps> = ({
         text: `Withdrawal request #${res.withdrawal.id} dispatched to Admin Channel for review.`,
       });
       setTonAmount('');
+      setIsFirstWithdrawalEligible(false);
+      fetchVerification();
       fetchHistory();
       fetchAdStatus();
       fetchWithdrawalStatus();
@@ -252,9 +285,9 @@ export const WalletPage: React.FC<WalletPageProps> = ({
           <div className="text-[9px] font-mono uppercase opacity-80">2. Ad Gate</div>
           <div className="text-[10px] font-black font-mono mt-0.5">{adStatus?.canWithdraw ? '✓ OPEN' : `${adStatus?.monetag?.watched ?? 0}/${(adStatus?.monetag as any)?.required ?? 4} ADS`}</div>
         </div>
-        <div className="p-2 rounded-xl border bg-blue-500/15 border-blue-400/60 text-blue-200 text-center">
-          <div className="text-[9px] font-mono uppercase opacity-80">3. Min Payout</div>
-          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{minWithdrawTon} GRAM</div>
+        <div className={`p-2 rounded-xl border text-center ${hasNoPriorWithdrawal ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200' : 'bg-blue-500/15 border-blue-400/60 text-blue-200'}`}>
+          <div className="text-[9px] font-mono uppercase opacity-80">{hasNoPriorWithdrawal ? '3. 1st Test Min' : '3. Min Payout'}</div>
+          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{effectiveMinWithdraw} GRAM</div>
         </div>
       </div>
 
@@ -386,7 +419,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-[11px] font-mono text-slate-300 font-semibold uppercase">
-                Amount (Min: {minWithdrawTon} GRAM • {levelStatus?.canWithdrawOverHalfTon ? 'Max: Unlimited' : 'Tier 1 Max: 0.5 GRAM'})
+                Amount (Min: {effectiveMinWithdraw} GRAM{hasNoPriorWithdrawal ? ' Test' : ''} • {levelStatus?.canWithdrawOverHalfTon ? 'Max: Unlimited' : 'Tier 1 Max: 0.5 GRAM'})
               </label>
               <button
                 type="button"
@@ -400,10 +433,10 @@ export const WalletPage: React.FC<WalletPageProps> = ({
               <input
                 type="number"
                 step="0.0001"
-                min={minWithdrawTon}
+                min={effectiveMinWithdraw}
                 value={tonAmount}
                 onChange={(e) => setTonAmount(e.target.value)}
-                placeholder="0.0500"
+                placeholder={hasNoPriorWithdrawal ? '0.001' : minWithdrawTon.toFixed(4)}
                 required
                 className="w-full bg-slate-950/70 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 font-mono focus:outline-none focus:border-blue-400 pr-12"
               />
@@ -412,6 +445,20 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                 <span className="text-slate-300 font-semibold">GRAM</span>
               </span>
             </div>
+            {hasNoPriorWithdrawal && (
+              <div className="mt-2 p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono text-emerald-200 leading-tight">
+                  First-Time Test Payout: Withdraw 0.001 GRAM once to test without verification fee.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTonAmount('0.001')}
+                  className="shrink-0 px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-[10px] font-mono font-bold text-emerald-100 cursor-pointer"
+                >
+                  Use 0.001
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Wallet Verification Card: 0.05 GRAM Anti-Bot Fee & Unlock Gate */}
@@ -429,11 +476,13 @@ export const WalletPage: React.FC<WalletPageProps> = ({
 
           <button
             type="submit"
-            disabled={submitting || !isAccountVerified}
+            disabled={submitting || (!isAccountVerified && !isFirstTestSelected)}
             className={`w-full py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center space-x-2 ${
-              !isAccountVerified
-                ? 'btn-smoked-glass text-slate-400 cursor-not-allowed border border-white/10'
-                : 'btn-cobalt-glass cursor-pointer text-blue-100 shadow-[0_0_20px_rgba(37,99,235,0.4)]'
+              !isAccountVerified && isFirstTestSelected
+                ? 'bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/60 text-white cursor-pointer shadow-[0_0_20px_rgba(16,185,129,0.45)]'
+                : !isAccountVerified
+                  ? 'btn-smoked-glass text-slate-400 cursor-not-allowed border border-white/10'
+                  : 'btn-cobalt-glass cursor-pointer text-blue-100 shadow-[0_0_20px_rgba(37,99,235,0.4)]'
             }`}
           >
             {submitting ? (
@@ -441,10 +490,12 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                 <Loader2 size={16} className="animate-spin text-blue-300" />
                 <span>Processing Request...</span>
               </>
+            ) : !isAccountVerified && isFirstTestSelected ? (
+              <span>Test First Withdrawal (0.001 GRAM)</span>
             ) : !isAccountVerified ? (
               <>
                 <Lock size={15} />
-                <span>Locked • Complete 0.05 GRAM Verification</span>
+                <span>Locked • Complete {verifyFeeTon} GRAM Verification</span>
               </>
             ) : (
               <span>{t.wallet.withdrawNow}</span>

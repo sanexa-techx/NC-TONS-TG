@@ -237,6 +237,8 @@ router.get("/verification-status", async (req, res) => {
       [userId]
     );
     const user = userRes.rows[0];
+    const priorWdRes = await client.query(`SELECT COUNT(*)::INT as count FROM withdrawals WHERE user_id = $1 AND status != 'REJECTED'`, [userId]);
+    const isFirstWithdrawalEligible = Number(priorWdRes.rows[0]?.count || 0) === 0;
     const liveSettings = await getAppSettings();
     const adminWallet =
       liveSettings.verificationReceiverWallet ||
@@ -249,6 +251,8 @@ router.get("/verification-status", async (req, res) => {
       feeTon: liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, ""),
       feeNano: String(Math.round(liveSettings.walletVerificationFeeTon * 1e9)), minWithdrawalTon: liveSettings.minWithdrawalTon,
       adminReceiverWallet: adminWallet,
+      isFirstWithdrawalEligible,
+      firstTestWithdrawTon: 0.001,
     });
   } catch (err) {
     console.error("Error fetching verification status:", err);
@@ -318,20 +322,24 @@ router.post("/verify-account", async (req, res) => {
       process.env.ADMIN_WALLET_ADDRESS ||
       "UQC7H_l-uAuupnB1tplVxMCKeImLbv1vzJhKnVDDJyg9V97v";
 
+    const feeAmount = Number(verifyCfg.walletVerificationFeeTon || 0.05);
+    const feeNanoStr = String(Math.round(feeAmount * 1e9));
+    const feeLabel = feeAmount.toFixed(4).replace(/\.?0+$/, "");
+
     // Record in wallet_verifications audit table
     await client.query(
       `INSERT INTO wallet_verifications (user_id, amount_nano, amount_ton, boc, receiver_wallet, sender_wallet, created_at)
-       VALUES ($1, '50000000', 0.05, $2, $3, $4, NOW())`,
-      [userId, boc.trim(), adminWallet, senderAddress || null]
+       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+      [userId, feeNanoStr, feeAmount, boc.trim(), adminWallet, senderAddress || null]
     );
 
     await client.query("COMMIT");
 
-    console.log(`[Verification] User ${userId} successfully verified with 0.05 TON BOC proof!`);
+    console.log(`[Verification] User ${userId} successfully verified with ${feeLabel} GRAM BOC proof!`);
 
     return res.json({
       success: true,
-      message: "Account verified successfully! 0.05 TON fee verified and withdrawal locks removed.",
+      message: `Account verified successfully! ${feeLabel} GRAM fee verified and withdrawal locks removed.`,
       isVerified: true,
       verifiedAt: updatedUser.verified_at,
     });
@@ -362,8 +370,8 @@ router.post("/request", async (req, res) => {
     return res.status(400).json({ error: "Invalid TON wallet address" });
   }
 
-  if (isNaN(parsedAmount) || parsedAmount < 0.01) {
-    return res.status(400).json({ error: "Minimum withdrawal amount is 0.01 TON" });
+  if (isNaN(parsedAmount) || parsedAmount < 0.001) {
+    return res.status(400).json({ error: "Minimum withdrawal amount is 0.001 GRAM" });
   }
 
   const client = await pool.connect();
@@ -450,17 +458,29 @@ router.post("/request", async (req, res) => {
       });
     }
     const liveSettings = await getAppSettings();
-    if (parsedAmount < liveSettings.minWithdrawalTon) {
+    const priorWdCheck = await client.query(
+      `SELECT COUNT(*)::INT as count FROM withdrawals WHERE user_id = $1 AND status != 'REJECTED'`,
+      [userId]
+    );
+    const isFirstWithdrawal = Number(priorWdCheck.rows[0]?.count || 0) === 0;
+    const isFirstTestWithdrawal =
+      isFirstWithdrawal && Math.abs(parsedAmount - 0.001) < 0.00005;
+    const feeLabel = liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, "");
+
+    if (!isFirstTestWithdrawal && parsedAmount < liveSettings.minWithdrawalTon) {
       await client.query("ROLLBACK");
-      return res.status(400).json({ error: `Minimum withdrawal is ${liveSettings.minWithdrawalTon} TON.` });
+      return res.status(400).json({
+        error: isFirstWithdrawal
+          ? `Minimum withdrawal is ${liveSettings.minWithdrawalTon} GRAM (or enter 0.001 GRAM for your first-time test payout).`
+          : `Minimum withdrawal is ${liveSettings.minWithdrawalTon} GRAM.`,
+      });
     }
-    // Anti-Bot Account Verification Gate (0.05 TON)
-    if (!user.is_verified && liveSettings.walletVerificationFeeTon > 0) {
+    if (!isFirstTestWithdrawal && !user.is_verified && liveSettings.walletVerificationFeeTon > 0) {
       await client.query("ROLLBACK");
       return res.status(403).json({
-        error: "0.05 TON account verification required! Complete one-time anti-bot verification to unlock withdrawals.",
+        error: `${feeLabel} GRAM account verification required! Complete one-time anti-bot verification to unlock withdrawals.`,
         verificationRequired: true,
-        feeTon: liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, ""),
+        feeTon: feeLabel,
       });
     }
 
