@@ -81,7 +81,7 @@ export function maskUserId(id: string | number | bigint): string {
  */
 export function getMainMenuKeyboard(webappUrl: string) {
   return Markup.keyboard([
-    [Markup.button.webApp('⛏️ Launch NC TONs 🚀', webappUrl)],
+    [Markup.button.webApp('🎮 Play NC 🚀', webappUrl)],
     [Markup.button.text('📊 Balance & Stats'), Markup.button.text('👥 Invite Friends')],
     [Markup.button.text('🎁 Daily Check-in'), Markup.button.text('ℹ️ Guide & Rules')],
   ]).resize();
@@ -2295,6 +2295,53 @@ export function registerMasterBotHandlers(b: Telegraf) {
     } catch {}
   });
 
+  // 12. PINNABLE "Play NC" BUTTON-ATTACHED LINK COMMANDS (/pinpost & /playlink)
+  const buildPlayNcUrl = async () => {
+    const uname = (cachedBotUsername || (process.env.BOT_USERNAME || '').replace('@', '').trim() || '').trim();
+    if (uname) return `https://t.me/${uname}?startapp=play`;
+    try {
+      const me = await b.telegram.getMe();
+      if (me?.username) {
+        cachedBotUsername = me.username;
+        return `https://t.me/${me.username}?startapp=play`;
+      }
+    } catch {}
+    return WEBAPP_URL;
+  };
+
+  b.command(['pinpost', 'playlink'], async (ctx: any) => {
+    try {
+      const playUrl = await buildPlayNcUrl();
+      const rawText = String(ctx.message?.text || '').replace(/^\/(?:pinpost|playlink)(?:@\w+)?\s*/i, '').trim();
+      const keyboard = { inline_keyboard: [[{ text: '🎮 Play NC', url: playUrl }]] };
+      const defaultCaption =
+        `🚀 <b>NC GRAM — Mine Real $GRAM &amp; Play Arcade Games!</b>\n\n` +
+        `⛏️ Charge your Mining Rig, swap Mined $NC into real $GRAM, complete missions &amp; win big in 6 full-screen games.\n\n` +
+        `👇 Tap <b>Play NC</b> below to launch immediately!`;
+
+      const targetMatch = rawText.match(/^(@[\w_]+|-100\d+)\s*([\s\S]*)$/);
+      if (targetMatch) {
+        const targetChat = targetMatch[1];
+        const caption = targetMatch[2]?.trim() || defaultCaption;
+        const sent = await b.telegram.sendMessage(targetChat, caption, {
+          parse_mode: 'HTML',
+          reply_markup: keyboard,
+        });
+        try {
+          await b.telegram.pinChatMessage(targetChat, sent.message_id, { disable_notification: true });
+          return ctx.reply(`✅ Posted & pinned in ${targetChat} with the <b>🎮 Play NC</b> button!`, { parse_mode: 'HTML' });
+        } catch {
+          return ctx.reply(`✅ Posted in ${targetChat} with the <b>🎮 Play NC</b> button! (You can now pin it in that chat.)`, { parse_mode: 'HTML' });
+        }
+      }
+
+      const caption = rawText || defaultCaption;
+      return ctx.reply(caption, { parse_mode: 'HTML', reply_markup: keyboard });
+    } catch (err: any) {
+      return ctx.reply(`❌ Failed to create Play NC post: ${err?.message || 'Unknown error'}`);
+    }
+  });
+
   setInterval(async () => {
     try {
       const due = await pool.query(`
@@ -2302,9 +2349,10 @@ export function registerMasterBotHandlers(b: Telegraf) {
         WHERE is_enabled = TRUE
           AND (last_sent_at IS NULL OR NOW() - last_sent_at >= (interval_minutes || ' minutes')::INTERVAL)
       `);
+      const playUrl = due.rows.length > 0 ? await buildPlayNcUrl() : WEBAPP_URL;
       for (const row of due.rows) {
         try {
-          await b.telegram.sendMessage(row.target_chat, row.message_text, { parse_mode: 'HTML' });
+          await b.telegram.sendMessage(row.target_chat, row.message_text, { parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🎮 Play NC', url: playUrl }]] } });
           await pool.query('UPDATE scheduled_bot_messages SET last_sent_at = NOW() WHERE id = $1', [row.id]);
         } catch (sendErr: any) {
           console.warn('[ScheduledBotMsg] Send error:', row.target_chat, sendErr?.message);
