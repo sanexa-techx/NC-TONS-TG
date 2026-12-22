@@ -50,6 +50,20 @@ router.post("/visit/claim", async (req, res) => {
   try {
     await client.query("BEGIN");
 
+    // 0. Delegate special or repeating missions to standard MissionService.claimMission
+    const typeCheck = await client.query(
+      "SELECT task_type, COALESCE(repeat_interval_minutes, 0) AS repeat_interval_minutes FROM dynamic_missions WHERE id = $1",
+      [missionId]
+    );
+    if (typeCheck.rows.length > 0) {
+      const mType = typeCheck.rows[0].task_type;
+      const mRepeat = Number(typeCheck.rows[0].repeat_interval_minutes || 0);
+      if ((mType !== 'visit_url' && mType !== 'bot_launch') || mRepeat > 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: "Use standard mission claim" });
+      }
+    }
+
     // 1. Check visit duration
     const sessionRes = await client.query(
       `SELECT *, EXTRACT(EPOCH FROM (NOW() - started_at))::INT as elapsed_seconds
