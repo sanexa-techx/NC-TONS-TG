@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ArrowLeft, X } from 'lucide-react';
 import { ActiveGameType } from '../types/index.js';
 import { GameHub } from '../components/games/GameHub.js';
 import { MemoryGame } from '../components/games/MemoryGame.js';
@@ -13,6 +14,15 @@ interface GamePageProps {
   onGameFinished: (ncAwarded: number, tonAwarded: string) => void;
   userId?: number | string;
 }
+
+const GAME_TITLES: Record<ActiveGameType, string> = {
+  game_archery: 'Arrow Archery',
+  game_candy: 'Candy Crush',
+  game_2048: '2048 Neon',
+  game_memory: 'Memory Flip',
+  game_carrace: 'Turbo Car Race',
+  game_tubesort: 'Color Tube Sort',
+};
 
 export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) => {
   const [activeGame, setActiveGame] = useState<ActiveGameType | null>(null);
@@ -53,37 +63,61 @@ export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) =>
     const isCanvasFull = activeGame === 'game_archery' || activeGame === 'game_candy';
     return (
       <div className="fixed inset-0 z-[100] w-screen h-[100dvh] bg-slate-950 text-white flex flex-col overflow-hidden">
-          {isCanvasFull ? (
-          <div className="w-full h-full flex flex-col">
-        {activeGame === 'game_archery' && (
-          <ArrowArcheryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-        )}
-        {activeGame === 'game_candy' && (
-          <CandyCrushGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-        )}
-         </div>
+        {/* Always-Visible Full-Screen Exit / Back Bar */}
+        <div className="shrink-0 w-full flex items-center justify-between px-3 py-2 bg-slate-950/95 backdrop-blur-md border-b border-white/10 z-[110]">
+          <button
+            type="button"
+            onClick={handleBackToHub}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/15 text-xs font-bold text-white active:scale-95 transition-all"
+          >
+            <ArrowLeft size={15} />
+            <span>Back</span>
+          </button>
+          <span className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-300 truncate px-2">
+            {GAME_TITLES[activeGame]}
+          </span>
+          <button
+            type="button"
+            onClick={handleBackToHub}
+            aria-label="Exit game"
+            className="w-8 h-8 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-red-300 flex items-center justify-center active:scale-95 transition-all"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Full-Screen Game Viewport */}
+        {isCanvasFull ? (
+          <div className="flex-1 w-full min-h-0 flex flex-col overflow-hidden">
+            {activeGame === 'game_archery' && (
+              <ArrowArcheryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+            )}
+            {activeGame === 'game_candy' && (
+              <CandyCrushGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+            )}
+          </div>
         ) : (
-        <div className="w-full h-full overflow-y-auto overscroll-contain">
-         <div className="w-full max-w-md mx-auto min-h-full flex flex-col px-4 py-3 pb-10"> 
-        {activeGame === 'game_memory' && (
-            <MemoryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-        )}
-        {activeGame === 'game_2048' && (
-            <Game2048 onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-        )}
-        {activeGame === 'game_carrace' && (
-            <CarRaceGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
-        )}
-        {activeGame === 'game_tubesort' && (
-            <ColorTubeSort
-              onBack={handleBackToHub}
-              onFinished={handleLevelFinished}
-              onGameComplete={() => handleLevelFinished(55, '0.000020')}
-              userId={userId}
-            />
-        )}
-         </div>
-         </div>
+          <div className="flex-1 w-full min-h-0 overflow-y-auto overscroll-contain flex flex-col">
+            <div className="w-full max-w-lg mx-auto flex-1 flex flex-col justify-center px-3 py-2 pb-6">
+              {activeGame === 'game_memory' && (
+                <MemoryGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+              )}
+              {activeGame === 'game_2048' && (
+                <Game2048 onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+              )}
+              {activeGame === 'game_carrace' && (
+                <CarRaceGame onBack={handleBackToHub} onFinished={handleLevelFinished} userId={userId} />
+              )}
+              {activeGame === 'game_tubesort' && (
+                <ColorTubeSort
+                  onBack={handleBackToHub}
+                  onFinished={handleLevelFinished}
+                  onGameComplete={() => handleLevelFinished(55, '0.000020')}
+                  userId={userId}
+                />
+              )}
+            </div>
+          </div>
         )}
       </div>
     );
