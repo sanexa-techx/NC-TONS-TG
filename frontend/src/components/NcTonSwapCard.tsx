@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../services/api.js';
 import { ArrowLeftRight, Loader2 } from 'lucide-react';
+import { NcIcon, TonIcon } from './icons/index.js';
 
 interface NcTonSwapCardProps {
   ncPer001Ton: number;
@@ -26,7 +27,7 @@ export const NcTonSwapCard: React.FC<NcTonSwapCardProps> = ({ ncPer001Ton, userI
     setMsg(null);
     try {
       const res = await api.swapNcToTon(parsedNc, userId);
-      setMsg({ type: 'ok', text: `Swapped ${res.swappedNc.toLocaleString()} $NC → +${res.receivedTon} $TON` });
+      setMsg({ type: 'ok', text: `Swapped ${res.swappedNc.toLocaleString()} $NC → +${res.receivedTon} $GRAM` });
       setNcInput('');
       onSwapped();
     } catch (e: any) {
@@ -41,14 +42,14 @@ export const NcTonSwapCard: React.FC<NcTonSwapCardProps> = ({ ncPer001Ton, userI
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-black text-white">
           <ArrowLeftRight size={15} className="text-emerald-400" />
-          <span>Swap Mined $NC → $TON (GRAM)</span>
+          <span className="flex items-center gap-1"><NcIcon className="w-3.5 h-3.5" />Swap Mined $NC → <TonIcon className="w-3.5 h-3.5" />$GRAM</span>
         </div>
         <span className="text-[10px] font-mono text-blue-300 font-bold">
-          {ncPer001Ton.toLocaleString()} NC = 0.01 TON
+          {ncPer001Ton.toLocaleString()} NC = 0.01 GRAM
         </span>
       </div>
       <p className="text-[10px] text-slate-400">
-        Fuel $NC (missions/daily) is for mining only. Only Mined $NC swaps into $TON.
+        Fuel $NC (missions/daily) is for mining only. Only Mined $NC swaps into $GRAM.
       </p>
       <div className="flex gap-2">
         <input
@@ -70,7 +71,7 @@ export const NcTonSwapCard: React.FC<NcTonSwapCardProps> = ({ ncPer001Ton, userI
       </div>
       <div className="flex items-center justify-between text-[11px]">
         <span className="text-slate-400">You receive:</span>
-        <span className="font-mono font-bold text-emerald-300">{previewTon} TON</span>
+        <span className="font-mono font-bold text-emerald-300">{previewTon} GRAM</span>
       </div>
       {msg && (
         <div className={`text-[11px] font-semibold ${msg.type === 'ok' ? 'text-emerald-300' : 'text-red-300'}`}>

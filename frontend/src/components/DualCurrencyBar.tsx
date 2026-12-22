@@ -42,7 +42,7 @@ export const DualCurrencyBar: React.FC<DualCurrencyBarProps> = ({
         <div className="absolute top-0 right-0 w-16 h-16 bg-blue-600/15 rounded-full blur-xl pointer-events-none" />
         <div className="flex items-center space-x-1.5 text-xs text-blue-200 mb-1">
           <TonIcon className="w-4 h-4" />
-          <span className="font-bold tracking-wide uppercase text-[10px] text-blue-200">TON Vault</span>
+          <span className="font-bold tracking-wide uppercase text-[10px] text-blue-200">GRAM Vault</span>
           {isMiningActive && (
             <span className="flex h-2 w-2 relative ml-auto">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
@@ -52,7 +52,7 @@ export const DualCurrencyBar: React.FC<DualCurrencyBarProps> = ({
         </div>
         <div className="text-base font-black font-mono text-blue-100 tracking-tight truncate flex items-center space-x-1 drop-shadow-[0_0_10px_rgba(37,99,235,0.6)]">
           <span>{displayTon}</span>
-          <span className="text-[10px] text-blue-300 ml-1">TON</span>
+          <span className="text-[10px] text-blue-300 ml-1">GRAM</span>
         </div>
       </div>
     </div>

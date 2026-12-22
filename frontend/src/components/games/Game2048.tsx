@@ -84,33 +84,35 @@ function hasMovesLeft(board: Board): boolean {
 }
 
 // Vibrant, colorful glossy tile styling based on value
-function getTileStyle(val: number): { bg: string; text: string; shadow: string } {
-  switch (val) {
-    case 2:
-      return { bg: 'bg-gradient-to-br from-sky-400 to-blue-600 border-sky-200/70', text: 'text-white font-extrabold drop-shadow', shadow: 'shadow-md shadow-sky-500/40' };
-    case 4:
-      return { bg: 'bg-gradient-to-br from-teal-400 to-emerald-600 border-teal-200/70', text: 'text-white font-extrabold drop-shadow', shadow: 'shadow-md shadow-emerald-500/40' };
-    case 8:
-      return { bg: 'bg-gradient-to-br from-amber-400 to-orange-500 border-amber-200/80', text: 'text-white font-extrabold drop-shadow', shadow: 'shadow-lg shadow-orange-500/50' };
-    case 16:
-      return { bg: 'bg-gradient-to-br from-orange-500 to-rose-600 border-orange-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-rose-500/50' };
-    case 32:
-      return { bg: 'bg-gradient-to-br from-rose-500 to-pink-600 border-pink-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-pink-500/55' };
-    case 64:
-      return { bg: 'bg-gradient-to-br from-fuchsia-500 to-purple-600 border-fuchsia-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-fuchsia-500/60' };
-    case 128:
-      return { bg: 'bg-gradient-to-br from-violet-500 to-indigo-600 border-violet-200/80', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-violet-500/65' };
-    case 256:
-      return { bg: 'bg-gradient-to-br from-cyan-400 to-blue-600 border-cyan-200/90', text: 'text-white font-black drop-shadow', shadow: 'shadow-lg shadow-cyan-400/70' };
-    case 512:
-      return { bg: 'bg-gradient-to-br from-lime-400 to-emerald-600 border-lime-200/90', text: 'text-slate-950 font-black', shadow: 'shadow-lg shadow-lime-400/75' };
-    case 1024:
-      return { bg: 'bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 border-yellow-100', text: 'text-slate-950 font-black text-xl', shadow: 'shadow-xl shadow-amber-400/80' };
-    case 2048:
-      return { bg: 'bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 border-white', text: 'text-slate-950 font-black text-xl animate-pulse', shadow: 'shadow-xl shadow-amber-300/90' };
-    default:
-      return { bg: 'bg-gradient-to-br from-purple-600 via-pink-500 to-yellow-400 border-white', text: 'text-white font-black drop-shadow', shadow: 'shadow-xl shadow-pink-500/80' };
+function getTileStyle(val: number): { bg: string; text: string; shadow: string; inlineStyle?: React.CSSProperties } {
+  const candy: Record<number, { bg: string; lip: string; txt: string; size?: string }> = {
+    2:    { bg: 'linear-gradient(180deg,#38bdf8,#0284c7)', lip: '#0369a1', txt: '#ffffff' },
+    4:    { bg: 'linear-gradient(180deg,#34d399,#059669)', lip: '#047857', txt: '#ffffff' },
+    8:    { bg: 'linear-gradient(180deg,#fbbf24,#d97706)', lip: '#b45309', txt: '#ffffff' },
+    16:   { bg: 'linear-gradient(180deg,#fb7185,#e11d48)', lip: '#9f1239', txt: '#ffffff' },
+    32:   { bg: 'linear-gradient(180deg,#f472b6,#db2777)', lip: '#9d174d', txt: '#ffffff' },
+    64:   { bg: 'linear-gradient(180deg,#c084fc,#9333ea)', lip: '#6b21a8', txt: '#ffffff' },
+    128:  { bg: 'linear-gradient(180deg,#818cf8,#4f46e5)', lip: '#3730a3', txt: '#ffffff' },
+    256:  { bg: 'linear-gradient(180deg,#22d3ee,#0891b2)', lip: '#155e75', txt: '#ffffff' },
+    512:  { bg: 'linear-gradient(180deg,#a3e635,#65a30d)', lip: '#3f6212', txt: '#0f172a' },
+    1024: { bg: 'linear-gradient(180deg,#fde047,#f59e0b)', lip: '#b45309', txt: '#0f172a', size: 'text-base' },
+    2048: { bg: 'linear-gradient(135deg,#f43f5e,#f59e0b,#22d3ee)', lip: '#be123c', txt: '#ffffff', size: 'text-base animate-pulse' },
+  };
+  if (val <= 0) {
+    return { bg: 'bg-slate-950/80 border-white/5', text: 'text-transparent', shadow: '' };
   }
+  const c = candy[val] || { bg: 'linear-gradient(135deg,#ec4899,#8b5cf6,#06b6d4)', lip: '#6b21a8', txt: '#ffffff', size: 'text-base' };
+  return {
+    bg: 'border-white/40',
+    text: `font-black ${c.size || 'text-xl'}`,
+    shadow: '',
+    inlineStyle: {
+      background: c.bg,
+      color: c.txt,
+      boxShadow: `0 5px 0 ${c.lip}, 0 8px 14px rgba(0,0,0,0.45)`,
+      textShadow: c.txt === '#ffffff' ? '0 2px 4px rgba(0,0,0,0.35)' : 'none',
+    },
+  };
 }
 
 
@@ -442,9 +444,16 @@ export const Game2048: React.FC<Game2048Props> = ({ onBack, onFinished, userId }
                   return (
                     <div
                       key={`${r}-${c}`}
-                      className={`w-full h-full rounded-xl flex items-center justify-center text-lg font-bold font-mono transition-all duration-150 border ${style.bg} ${style.text} ${style.shadow}`}
+                      style={style.inlineStyle}
+                      className={`relative overflow-hidden w-full h-full rounded-2xl flex items-center justify-center font-mono transition-all duration-150 border ${style.bg} ${style.text} ${style.shadow}`}
                     >
-                      {val > 0 ? val : ''}
+                      {val > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-2xl bg-gradient-to-b from-white/40 to-transparent"
+                        />
+                      )}
+                      <span className="relative z-10">{val > 0 ? val : ''}</span>
                     </div>
                   );
                 })
@@ -517,10 +526,10 @@ export const Game2048: React.FC<Game2048Props> = ({ onBack, onFinished, userId }
                     </div>
                   </div>
                   <div className="bg-cyber-bg/70 p-2.5 rounded-xl border border-cyber-border">
-                    <div className="text-[10px] uppercase font-mono text-slate-400">TON Reward</div>
+                    <div className="text-[10px] uppercase font-mono text-slate-400">GRAM Reward</div>
                     <div className="text-sm font-bold text-cyber-cyan font-mono flex items-center justify-center space-x-1.5 mt-0.5">
                       <TonIcon className="w-4 h-4" />
-                      <span>+{rewardClaim.ton} TON</span>
+                      <span>+{rewardClaim.ton} GRAM</span>
                     </div>
                   </div>
                 </div>

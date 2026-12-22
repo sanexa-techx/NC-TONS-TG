@@ -59,7 +59,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    // 1. Prompt user to connect TON wallet if not yet connected
+    // 1. Prompt user to connect GRAM wallet if not yet connected
     if (!connectedAddress) {
       const tg = (window as any).Telegram?.WebApp;
       if (tg?.HapticFeedback) {
@@ -72,7 +72,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
     setIsPayingFee(true);
 
     try {
-      // 2. Build verification transfer request for TON Connect
+      // 2. Build verification transfer request for GRAM Connect
       const tx = {
         validUntil: Math.floor(Date.now() / 1000) + 360, // 6 mins validity
         messages: [
@@ -83,7 +83,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         ],
       };
 
-      console.log(`[Verification] Dispatching ${feeTon} TON tx to:`, adminWallet);
+      console.log(`[Verification] Dispatching ${feeTon} GRAM tx to:`, adminWallet);
       const result = await tonConnectUI.sendTransaction(tx);
 
       if (!result || !result.boc) {
@@ -116,7 +116,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
 
         setSuccessMsg(
           verifyRes.message ||
-            `${feeTon} TON fee verified! Withdrawals unlocked.`
+            `${feeTon} GRAM fee verified! Withdrawals unlocked.`
         );
         onVerificationSuccess();
       } else {
@@ -131,7 +131,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         msg.includes('cancel') ||
         msg.includes('User declined')
       ) {
-        setErrorMsg(`Payment cancelled. ${feeTon} TON verification is required.`);
+        setErrorMsg(`Payment cancelled. ${feeTon} GRAM verification is required.`);
       } else {
         setErrorMsg(msg);
       }
@@ -152,7 +152,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
           : 'bg-slate-900/80 backdrop-blur-xl border border-white/10 p-3.5 rounded-2xl shadow-lg'
       } ${className}`}
     >
-      {/* Line 1: Title "🛡 Account Verification" + Badge "{feeTon} TON" / "✓ Verified" */}
+      {/* Line 1: Title "🛡 Account Verification" + Badge "{feeTon} GRAM" / "✓ Verified" */}
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
           <ShieldCheck size={16} className={isVerified ? "text-emerald-400" : "text-blue-400"} />
@@ -167,7 +167,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         ) : (
           <span className="px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 text-[10px] font-bold font-mono flex items-center space-x-1">
             <Lock size={10} className="text-blue-400" />
-            <span>{feeTon} TON</span>
+            <span>{feeTon} GRAM</span>
           </span>
         )}
       </div>
@@ -187,7 +187,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
         </div>
       )}
 
-      {/* Line 2: Button "💎 Verify Wallet ({feeTon} TON)" */}
+      {/* Line 2: Button "💎 Verify Wallet ({feeTon} GRAM)" */}
       {!isVerified && (
         <div className="mt-2.5">
           <button
@@ -204,7 +204,7 @@ export const WalletVerificationCard: React.FC<WalletVerificationCardProps> = ({
             ) : (
               <>
                 <TonIcon className="w-4 h-4 text-blue-200" />
-                <span>💎 Verify Wallet ({feeTon} TON)</span>
+                <span>Verify Wallet ({feeTon} GRAM)</span>
               </>
             )}
           </button>

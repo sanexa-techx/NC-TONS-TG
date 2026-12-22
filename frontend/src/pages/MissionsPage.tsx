@@ -5,6 +5,7 @@ import { MissionCard } from '../components/MissionCard.js';
 import { CreateMissionModal } from '../components/CreateMissionModal.js';
 import { AdMissionsSection } from '../components/AdMissionsSection.js';
 import { Target, PlusCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext.js';
 
 interface MissionsPageProps {
   onRewardClaimed: (ncAwarded: number, tonAwarded: string) => void;
@@ -13,6 +14,7 @@ interface MissionsPageProps {
 }
 
 export const MissionsPage: React.FC<MissionsPageProps> = ({ onRewardClaimed, userId, isAdmin }) => {
+  const { t } = useLanguage();
   const [missions, setMissions] = useState<Mission[]>([]);
   const [category, setCategory] = useState<string>('all');
   const [loading, setLoading] = useState<boolean>(true);
@@ -74,10 +76,10 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ onRewardClaimed, use
   };
 
   const categories = [
-    { id: 'all', label: 'All' },
-    { id: 'telegram', label: 'Telegram' },
-    { id: 'social', label: 'Social' },
-    { id: 'partner', label: 'Partners' },
+    { id: 'all', label: t.missions.all },
+    { id: 'telegram', label: t.missions.telegram },
+    { id: 'social', label: t.missions.social },
+    { id: 'partner', label: t.missions.partners },
   ];
 
   const filteredMissions =
@@ -92,8 +94,8 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ onRewardClaimed, use
             <Target size={18} />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">Missions Marketplace</h2>
-            <p className="text-[11px] text-slate-400">Complete tasks or promote channels</p>
+            <h2 className="text-base font-bold text-white">{t.missions.title}</h2>
+            <p className="text-[11px] text-slate-400">{t.missions.subtitle}</p>
           </div>
         </div>
 
@@ -102,7 +104,7 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ onRewardClaimed, use
           className="py-1.5 px-3 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/50 text-blue-300 text-xs font-bold flex items-center space-x-1.5 active:scale-95 transition-all shadow-xs"
         >
           <PlusCircle size={14} />
-          <span>Promote</span>
+          <span>{t.missions.promote}</span>
         </button>
       </div>
 

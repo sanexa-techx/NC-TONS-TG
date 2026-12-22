@@ -4,7 +4,9 @@ import { DualCurrencyBar } from '../components/DualCurrencyBar.js';
 import { CircularBatteryGauge } from '../components/CircularBatteryGauge.js';
 import { RechargeModal } from '../components/RechargeModal.js';
 import DailyCheckInBanner from '../components/DailyCheckInBanner.js';
-import { Gamepad2, Target, ArrowRight, Zap, Tv, ShieldCheck, Lock, Sparkles, Loader2, BatteryCharging, Clock, CheckCircle2, Gift } from 'lucide-react';
+import { Gamepad2, Target, ArrowRight, Zap, Tv, ShieldCheck, Lock, Sparkles, Loader2, BatteryCharging, Clock, CheckCircle2 } from 'lucide-react';
+import { TonIcon, NcIcon } from '../components/icons/index.js';
+import { useLanguage } from '../i18n/LanguageContext.js';
 import { useAdManager } from '../hooks/useAdManager.js';
 import { triggerAlternatingInterstitial } from '../services/adManager.js';
 import { useTelegram } from '../hooks/useTelegram.js';
@@ -34,6 +36,7 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
   onRecharge,
   onNavigate,
 }) => {
+  const { t } = useLanguage();
   const { haptic } = useTelegram();
   const [rechargeOpen, setRechargeOpen] = useState(false);
   const [levelStatus, setLevelStatus] = useState<LevelStatusResponse | null>(null);
@@ -46,7 +49,7 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
   const hashrate = Number(rawHashrate).toFixed(8);
   const capacityHours = mining ? mining.powerCapacityHours : 8;
 
-  // Daily projected TON calculation (if 100% powered)
+  // Daily projected GRAM calculation (if 100% powered)
   const dailyProjectedTon = (parseFloat(hashrate) * 86400).toFixed(4);
 
   const fetchLevelStatus = useCallback(async () => {
@@ -197,7 +200,7 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
         <div className="mb-3.5 p-2 rounded-xl bg-slate-950/60 border border-emerald-500/30 flex items-center justify-between text-xs backdrop-blur-md">
           <div className="flex items-center gap-1.5 text-slate-400 text-[10px] font-mono uppercase">
             <Clock className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Time Remaining</span>
+            <span>{t.mining.timeRemaining}</span>
           </div>
           <span className="font-mono font-black text-emerald-300 text-xs tracking-wider drop-shadow-[0_0_8px_rgba(16,185,129,0.7)]">
             05:14:12 LEFT
@@ -207,19 +210,20 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
         {/* 3 Smoked-Glass Metric Sub-Cards: OUTPUT: +0.50M, MINED: 63,601, BOOST: x1.5 */}
         <div className="grid grid-cols-3 gap-2 mb-3.5">
           <div className="btn-smoked-glass rounded-xl p-2 text-center min-w-0">
-            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tight truncate">OUTPUT</p>
+            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tight truncate">{t.mining.output}</p>
             <p className="text-[11px] font-black text-emerald-300 font-mono mt-0.5 truncate drop-shadow-[0_0_6px_rgba(16,185,129,0.4)]">
               +0.50M
             </p>
           </div>
           <div className="btn-smoked-glass rounded-xl p-2 text-center min-w-0">
-            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tight truncate">MINED</p>
-            <p className="text-[11px] font-black text-amber-300 font-mono mt-0.5 truncate drop-shadow-[0_0_6px_rgba(245,158,11,0.4)]">
-              63,601
+            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tight truncate">{t.mining.mined}</p>
+            <p className="text-[11px] font-black text-amber-300 font-mono mt-0.5 truncate drop-shadow-[0_0_6px_rgba(245,158,11,0.4)] flex items-center justify-center gap-1">
+              <NcIcon className="w-3 h-3 shrink-0" />
+              <span>63,601</span>
             </p>
           </div>
           <div className="btn-smoked-glass rounded-xl p-2 text-center min-w-0">
-            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tight truncate">BOOST</p>
+            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tight truncate">{t.mining.boost}</p>
             <p className="text-[11px] font-black text-blue-300 font-mono mt-0.5 truncate drop-shadow-[0_0_6px_rgba(37,99,235,0.4)]">
               x1.5
             </p>
@@ -236,7 +240,7 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
             className="w-full py-2.5 px-4 rounded-xl btn-amber-glass font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_18px_rgba(245,158,11,0.3)] active:scale-[0.98]"
           >
             <Zap size={14} className="fill-amber-300 text-amber-300" />
-            <span>⚡ ACTIVATE BOOST</span>
+            <span>⚡ {t.mining.activateBoost}</span>
           </button>
 
           <button
@@ -247,9 +251,9 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
             {claimingRewards ? (
               <Loader2 size={14} className="animate-spin text-blue-200" />
             ) : (
-              <Gift size={14} className="text-blue-200" />
+              <TonIcon className="w-4 h-4" />
             )}
-            <span>💎 CLAIM REWARDS</span>
+            <span>{t.mining.claimRewards}</span>
           </button>
         </div>
 
@@ -296,11 +300,11 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div className="bg-slate-950/70 p-2.5 rounded-xl border border-white/10">
             <div className="text-slate-400 text-[10px] uppercase font-mono font-semibold">Current Hashrate</div>
-            <div className="text-emerald-300 font-mono font-bold mt-0.5">{hashrate} TON/s</div>
+            <div className="text-emerald-300 font-mono font-bold mt-0.5">{hashrate} GRAM/s</div>
           </div>
           <div className="bg-slate-950/70 p-2.5 rounded-xl border border-white/10">
             <div className="text-slate-400 text-[10px] uppercase font-mono font-semibold">24h Max Output</div>
-            <div className="text-blue-300 font-mono font-bold mt-0.5">~{dailyProjectedTon} TON</div>
+            <div className="text-blue-300 font-mono font-bold mt-0.5">~{dailyProjectedTon} GRAM</div>
           </div>
         </div>
       </div>
@@ -320,9 +324,9 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
                 </span>
               </div>
               <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                Rate: <span className="text-blue-300 font-bold">{hashrate} TON/s</span>
+                Rate: <span className="text-blue-300 font-bold">{hashrate} GRAM/s</span>
                 {levelStatus && (
-                  <span> → Next: <span className="text-amber-300 font-bold">{levelStatus.nextHashrate} TON/s</span></span>
+                  <span> → Next: <span className="text-amber-300 font-bold">{levelStatus.nextHashrate} GRAM/s</span></span>
                 )}
               </div>
             </div>
@@ -333,12 +337,12 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
               {levelStatus?.canWithdrawOverHalfTon ? (
                 <>
                   <ShieldCheck size={12} />
-                  <span>&gt;0.5 TON OK</span>
+                  <span>&gt;0.5 GRAM OK</span>
                 </>
               ) : (
                 <>
                   <Lock size={12} />
-                  <span>Max 0.5 TON</span>
+                  <span>Max 0.5 GRAM</span>
                 </>
               )}
             </span>
@@ -366,7 +370,7 @@ export const MiningDashboard: React.FC<MiningDashboardProps> = ({
           </div>
 
           <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
-            <span>Boosts hashrate + unlocks &gt;0.5 TON payouts</span>
+            <span>Boosts hashrate + unlocks &gt;0.5 GRAM payouts</span>
             <span className="font-mono text-emerald-400 font-bold">{levelStatus ? levelStatus.progressPercent : 0}%</span>
           </div>
 

@@ -17,8 +17,11 @@ import { DailyStreakStatusResponse } from './types/index.js';
 import { adService } from './services/adService.js';
 import { AdCountdownBadge } from './components/AdCountdownBadge.js';
 import { AdOverlayModal } from './components/AdOverlayModal.js';
-import { Loader2 } from 'lucide-react';
+import { Loader2 , Globe, HelpCircle} from 'lucide-react';
 import ForceJoinGate, { ChannelItem } from './components/ForceJoinGate.js';
+import { useLanguage } from './i18n/LanguageContext.js';
+import { LanguagePickerModal } from './components/LanguagePickerModal.js';
+import { InteractiveGuideModal, GUIDE_SEEN_KEY } from './components/InteractiveGuideModal.js';
 const KNOWN_ADMIN_IDS = ['123456789', '7859846205', '7717683661'];
 
 export const App: React.FC = () => {
@@ -50,6 +53,19 @@ export const App: React.FC = () => {
   const [missingChannels, setMissingChannels] = useState<ChannelItem[]>([]);
   const [dailyStatus, setDailyStatus] = useState<DailyStreakStatusResponse | null>(null);
   const [dailyModalOpen, setDailyModalOpen] = useState<boolean>(false);
+  const [langModalOpen, setLangModalOpen] = useState<boolean>(false);
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const { resolvedLang } = useLanguage();
+
+  useEffect(() => {
+    if (membershipVerified && !authLoading) {
+      try {
+        if (!localStorage.getItem(GUIDE_SEEN_KEY)) {
+          setGuideOpen(true);
+        }
+      } catch {}
+    }
+  }, [membershipVerified, authLoading]);
   const [botUsername, setBotUsername] = useState<string>('');
 
   const detected = getDetectedUser();
@@ -210,6 +226,23 @@ export const App: React.FC = () => {
             <div className="flex items-center space-x-1.5 shrink-0">
               <AdCountdownBadge />
               <OnlinePlayersBadge userId={user?.id} />
+                  <button
+                    type="button"
+                    onClick={() => setLangModalOpen(true)}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/80 border border-white/10 text-slate-200 text-[10px] font-bold hover:bg-slate-800 transition-colors"
+                    aria-label="Language"
+                  >
+                    <Globe size={12} />
+                    <span>{resolvedLang.toUpperCase()}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGuideOpen(true)}
+                    className="flex items-center justify-center p-1.5 rounded-lg bg-slate-900/80 border border-white/10 text-slate-200 hover:bg-slate-800 transition-colors"
+                    aria-label="Guide"
+                  >
+                    <HelpCircle size={12} />
+                  </button>
             </div>
           </div>
         </header>
@@ -285,6 +318,8 @@ export const App: React.FC = () => {
         )}
 
         {/* Obsidian Glass Full-Screen Ad Overlay Modal (5s Countdown Fallback) */}
+        <LanguagePickerModal isOpen={langModalOpen} onClose={() => setLangModalOpen(false)} />
+        <InteractiveGuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} onNavigateTab={handleTabChange} />
         <AdOverlayModal />
       </div>
     </TonConnectUIProvider>

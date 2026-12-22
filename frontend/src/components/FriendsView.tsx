@@ -80,7 +80,7 @@ export default function FriendsView({
 
   const handleShareLink = () => {
     if (!inviteLink) return;
-    const text = '⚡ Mine real TON & NC Coins on NC TONs! Get a special bonus when you join with my link:';
+    const text = '⚡ Mine real GRAM & NC Coins on NC GRAM! Get a special bonus when you join with my link:';
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${encodeURIComponent(text)}`;
     if (WebApp?.openTelegramLink) {
       WebApp.openTelegramLink(shareUrl);
@@ -171,7 +171,7 @@ export default function FriendsView({
           <Users className="w-6 h-6 text-blue-400" />
           INVITE FRIENDS
         </h2>
-        <p className="text-xs text-slate-400 mt-1">Earn NC fuel and real TON for every active referral</p>
+        <p className="text-xs text-slate-400 mt-1">Earn NC fuel and real GRAM for every active referral</p>
       </div>
 
       {/* Primary CTA: "+ INVITE FRIENDS ON TELEGRAM" Cobalt Button */}
@@ -247,7 +247,7 @@ export default function FriendsView({
               <NcIcon className="w-3.5 h-3.5" /> +{rates?.standard?.nc ? Number(rates.standard.nc).toLocaleString() : '1,000'} NC
             </div>
             <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-blue-400">
-              <TonIcon className="w-3.5 h-3.5" /> +{rates?.standard?.ton || '0.000080'} TON
+              <TonIcon className="w-3.5 h-3.5" /> +{rates?.standard?.ton || '0.000080'} GRAM
             </div>
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function FriendsView({
               <NcIcon className="w-3.5 h-3.5" /> +{rates?.premium?.nc ? Number(rates.premium.nc).toLocaleString() : '2,500'} NC
             </div>
             <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-blue-400">
-              <TonIcon className="w-3.5 h-3.5" /> +{rates?.premium?.ton || '0.000200'} TON
+              <TonIcon className="w-3.5 h-3.5" /> +{rates?.premium?.ton || '0.000200'} GRAM
             </div>
           </div>
         </div>
@@ -279,7 +279,7 @@ export default function FriendsView({
               <NcIcon className="w-4 h-4" /> +{pendingNc.toLocaleString()} NC
             </div>
             <div className="flex items-center gap-1.5 font-mono font-bold text-blue-400 text-sm">
-              <TonIcon className="w-4 h-4" /> +{pendingTon.toFixed(6)} TON
+              <TonIcon className="w-4 h-4" /> +{pendingTon.toFixed(6)} GRAM
             </div>
           </div>
           <button
@@ -430,7 +430,7 @@ export default function FriendsView({
               </div>
               <div className="text-right font-mono text-xs space-y-0.5">
                 <div className="text-emerald-400 font-bold">+2,500 NC</div>
-                <div className="text-blue-400 text-[10px]">+0.000200 TON</div>
+                <div className="text-blue-400 text-[10px]">+0.000200 GRAM</div>
               </div>
             </div>
 
@@ -451,7 +451,7 @@ export default function FriendsView({
               </div>
               <div className="text-right font-mono text-xs space-y-0.5">
                 <div className="text-emerald-400 font-bold">+1,000 NC</div>
-                <div className="text-blue-400 text-[10px]">+0.000080 TON</div>
+                <div className="text-blue-400 text-[10px]">+0.000080 GRAM</div>
               </div>
             </div>
           </div>
@@ -486,7 +486,7 @@ export default function FriendsView({
 
                 <div className="text-right font-mono text-xs space-y-0.5">
                   <div className="text-emerald-400 font-bold">+{Number(f.bonus_nc).toLocaleString()} NC</div>
-                  <div className="text-blue-400 text-[10px]">+{parseFloat(f.bonus_ton).toFixed(6)} TON</div>
+                  <div className="text-blue-400 text-[10px]">+{parseFloat(f.bonus_ton).toFixed(6)} GRAM</div>
                 </div>
               </div>
             ))}

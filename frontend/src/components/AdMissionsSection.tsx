@@ -185,7 +185,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
         } catch (_) {}
 
         setComboBonusToast(
-          "🔥 +COMBO BONUS UNLOCKED! +500 NC & +0.0005 TON CREDITED! Cycle reset to Step 1."
+          "🔥 +COMBO BONUS UNLOCKED! +500 NC & +0.0005 GRAM CREDITED! Cycle reset to Step 1."
         );
       } else {
         setAdFeedback(
@@ -246,7 +246,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
           </div>
           <div className="flex items-center gap-1 text-cyan-400 font-bold">
             <TonIcon className="w-4 h-4" />
-            <span>+0.000100 TON</span>
+            <span>+0.000100 GRAM</span>
           </div>
           <span className="text-[10px] text-slate-400 font-sans">15s Anti-Bot Proof</span>
         </div>
@@ -263,7 +263,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
           }`}
         >
           {dwellClaimed ? (
-            <span>MISSION COMPLETED (+100 NC & TON CLAIMED)</span>
+            <span>MISSION COMPLETED (+100 NC & GRAM CLAIMED)</span>
           ) : isDwelling ? (
             <span>DWELL TIMER RUNNING ({dwellSecondsLeft}s LEFT)...</span>
           ) : (
@@ -380,7 +380,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
           <div className="flex items-center space-x-2 font-black">
             <span className="text-emerald-400">+500 NC</span>
             <span className="text-slate-500">•</span>
-            <span className="text-cyan-400">+0.0005 TON</span>
+            <span className="text-cyan-400">+0.0005 GRAM</span>
           </div>
         </div>
 
