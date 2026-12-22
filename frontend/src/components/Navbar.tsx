@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pickaxe, Gamepad2, Target, Users, Wallet, ShieldAlert } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext.js';
 
 export type NavTab = 'mining' | 'game' | 'missions' | 'friends' | 'wallet' | 'admin';
 
@@ -10,13 +11,14 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, isAdmin }) => {
+  const { t } = useLanguage();
   const navItems = [
-    { id: 'mining', label: 'Mining', icon: Pickaxe },
-    { id: 'game', label: 'Arcade', icon: Gamepad2 },
-    { id: 'missions', label: 'Tasks', icon: Target },
-    { id: 'friends', label: 'Friends', icon: Users },
-    { id: 'wallet', label: 'Wallet', icon: Wallet },
-    ...(isAdmin ? [{ id: 'admin', label: 'Admin', icon: ShieldAlert }] : []),
+    { id: 'mining', label: t.nav.mining, icon: Pickaxe },
+    { id: 'game', label: t.nav.game, icon: Gamepad2 },
+    { id: 'missions', label: t.nav.missions, icon: Target },
+    { id: 'friends', label: t.nav.friends, icon: Users },
+    { id: 'wallet', label: t.nav.wallet, icon: Wallet },
+    ...(isAdmin ? [{ id: 'admin', label: t.nav.admin, icon: ShieldAlert }] : []),
   ] as const;
 
   return (
