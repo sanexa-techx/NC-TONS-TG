@@ -103,7 +103,7 @@ export const AdminMissionsTab: React.FC<{ onFeedback: (fb: { type: 'success' | '
             <input type="number" value={nc} onChange={(e) => setNc(e.target.value)} placeholder="500" className="w-full bg-slate-950/70 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-emerald-400 font-mono" />
           </div>
           <div>
-            <label className="block text-[9px] font-mono text-slate-400 mb-0.5">TON</label>
+            <label className="block text-[9px] font-mono text-slate-400 mb-0.5">GRAM</label>
             <input type="text" value={ton} onChange={(e) => setTon(e.target.value)} placeholder="0" className="w-full bg-slate-950/70 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-blue-400 font-mono" />
           </div>
           <div>
@@ -160,7 +160,7 @@ export const AdminMissionsTab: React.FC<{ onFeedback: (fb: { type: 'success' | '
                 <input type="number" value={editing.ncReward} onChange={(e) => setEditing({ ...editing, ncReward: e.target.value })} className="w-full bg-slate-950 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-emerald-400 font-mono" />
               </div>
               <div>
-                <label className="block text-[9px] font-mono text-slate-400 mb-0.5">TON</label>
+                <label className="block text-[9px] font-mono text-slate-400 mb-0.5">GRAM</label>
                 <input type="text" value={editing.tonReward} onChange={(e) => setEditing({ ...editing, tonReward: e.target.value })} className="w-full bg-slate-950 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-blue-400 font-mono" />
               </div>
               <div>
