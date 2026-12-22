@@ -539,7 +539,7 @@ ${message}`, { parse_mode: 'HTML' }); } catch {}
 export async function banAdminPlayer(req: Request, res: Response) {
   try {
     const id = req.params.id;
-    const isBanned = req.body?.ban !== undefined ? Boolean(req.body.ban) : (= req.body?.isBanned !== undefined ? Boolean(req.body.isBanned) : true);
+    const isBanned = req.body?.ban !== undefined ? Boolean(req.body.ban) : (req.body?.isBanned !== undefined ? Boolean(req.body.isBanned) : true);
     const banReason = String(req.body?.reason || req.body?.banReason || 'Violation of Fair-Play Policy').trim();
     const upd = await pool.query(`UPDATE users SET is_banned = $1, ban_reason = $2, updated_at = NOW() WHERE id = $3 RETURNING id, is_banned, ban_reason`, [isBanned, isBanned ? banReason : null, id]);
     if (!upd.rows[0]) return res.status(404).json({ error: 'Player not found' });
