@@ -1,10 +1,36 @@
-import React from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { ActiveGameType } from '../../types/index.js';
-import { Sparkles, Trophy } from 'lucide-react';
+import { api } from '../../services/api.js';
+import { adService } from '../../services/adService.js';
+import { Sparkles, Trophy, Ticket, Gift, Play } from 'lucide-react';
 
 interface GameHubProps {
   onSelectGame: (gameType: ActiveGameType) => void;
+  userId?: number | string;
+  onQuestClaimed?: (nc: number, ton: string) => void;
 }
+
+interface ArcadeStatus {
+  tickets: number;
+  maxTickets: number;
+  nextRegenSec: number;
+  playedToday: string[];
+  dailyQuestTarget: number;
+  dailyQuestClaimed: boolean;
+  dailyQuestReward: { nc: number; ton: string };
+  bestScores: Record<string, { score: number; stars: number }>;
+}
+
+const DEFAULT_STATUS: ArcadeStatus = {
+  tickets: 6,
+  maxTickets: 6,
+  nextRegenSec: 0,
+  playedToday: [],
+  dailyQuestTarget: 3,
+  dailyQuestClaimed: false,
+  dailyQuestReward: { nc: 300, ton: '0.000150' },
+  bestScores: {},
+};
 
 const GameLogo: React.FC<{ id: ActiveGameType }> = ({ id }) => {
   if (id === 'game_archery') {
@@ -68,28 +94,131 @@ const GameLogo: React.FC<{ id: ActiveGameType }> = ({ id }) => {
   );
 };
 
-export const GameHub: React.FC<GameHubProps> = ({ onSelectGame }) => {
-  const featured: Array<{ id: ActiveGameType; name: string; tag: string; desc: string; reward: string }> = [
-    { id: 'game_archery', name: 'Arrow Archery', tag: 'HD · NEW', desc: 'Bow aim, wind physics & bullseye sparks', reward: '+65 Fuel NC' },
-    { id: 'game_candy', name: 'Candy Crush', tag: 'HD · NEW', desc: 'Glossy 7×7 match-3 & cascade combos', reward: '+70 Fuel NC' },
-  ];
-  const classics: Array<{ id: ActiveGameType; name: string; tag: string; desc: string; reward: string }> = [
-    { id: 'game_tubesort', name: 'Color Tube Sort', tag: '45s HARD', desc: 'Sort flasks before timer ends', reward: '+55 Fuel NC' },
-    { id: 'game_memory', name: 'Memory Matrix', tag: '35s HARD', desc: 'Match 6 crypto pairs fast', reward: '+45 Fuel NC' },
-    { id: 'game_carrace', name: 'Cyber Car Race', tag: '40s HARD', desc: '3-lane high-speed dodge', reward: '+50 Fuel NC' },
-    { id: 'game_2048', name: '2048 Crypto Tile', tag: 'PUZZLE', desc: 'Merge tiles to 1,000 pts', reward: '+60 Fuel NC' },
-  ];
+const GAMES: Array<{ id: ActiveGameType; name: string; tag: string; desc: string; baseNc: number }> = [
+  { id: 'game_archery', name: 'Arrow Archery', tag: 'SKILL · HD', desc: 'Bow aim, wind physics & bullseyes', baseNc: 65 },
+  { id: 'game_2048', name: '2048 Crypto Tile', tag: '15 MOVES', desc: 'Merge tiles to high combos', baseNc: 60 },
+  { id: 'game_candy', name: 'Candy Crush', tag: '3D CANDY', desc: 'Glossy 7×7 match-3 & cascades', baseNc: 70 },
+  { id: 'game_tubesort', name: 'Color Tube Sort', tag: '60s SYNCED', desc: 'Sort flasks before timer ends', baseNc: 55 },
+  { id: 'game_memory', name: 'Memory Matrix', tag: '35s FAST', desc: 'Match 6 crypto pairs fast', baseNc: 45 },
+  { id: 'game_carrace', name: 'Cyber Car Race', tag: '30s TURBO', desc: '3-lane high-speed dodge', baseNc: 50 },
+];
+
+const formatTimer = (sec: number) => {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+};
+
+export const GameHub: React.FC<GameHubProps> = ({ onSelectGame, userId, onQuestClaimed }) => {
+  const [status, setStatus] = useState<ArcadeStatus>(DEFAULT_STATUS);
+  const [refilling, setRefilling] = useState(false);
+  const [claimingQuest, setClaimingQuest] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const data = await api.getArcadeStatus(userId);
+      if (data && typeof data === 'object') {
+        setStatus({
+          tickets: typeof data.tickets === 'number' ? data.tickets : DEFAULT_STATUS.tickets,
+          maxTickets: typeof data.maxTickets === 'number' ? data.maxTickets : DEFAULT_STATUS.maxTickets,
+          nextRegenSec: typeof data.nextRegenSec === 'number' ? data.nextRegenSec : 0,
+          playedToday: Array.isArray(data.playedToday) ? data.playedToday : [],
+          dailyQuestTarget: typeof data.dailyQuestTarget === 'number' ? data.dailyQuestTarget : 3,
+          dailyQuestClaimed: Boolean(data.dailyQuestClaimed),
+          dailyQuestReward: data.dailyQuestReward || DEFAULT_STATUS.dailyQuestReward,
+          bestScores: data.bestScores && typeof data.bestScores === 'object' ? data.bestScores : {},
+        });
+      }
+    } catch {
+      // Keep default/previous status
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+
+  useEffect(() => {
+    if (status.nextRegenSec <= 0) return;
+    const t = setInterval(() => {
+      setStatus((prev) => {
+        if (prev.nextRegenSec <= 1) {
+          loadStatus();
+          return { ...prev, nextRegenSec: 0 };
+        }
+        return { ...prev, nextRegenSec: prev.nextRegenSec - 1 };
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [status.nextRegenSec > 0, loadStatus]);
+
+  const handleRefillTickets = async () => {
+    if (refilling) return;
+    setRefilling(true);
+    setNotice(null);
+    try {
+      await adService.showMonetagAd('rewarded', '+2 Arcade Tickets');
+      const res = await api.refillArcadeTickets(userId);
+      if (res && typeof res.tickets === 'number') {
+        setStatus((prev) => ({
+          ...prev,
+          tickets: res.tickets,
+          nextRegenSec: typeof res.nextRegenSec === 'number' ? res.nextRegenSec : prev.nextRegenSec,
+        }));
+      } else {
+        await loadStatus();
+      }
+      setNotice('+2 Arcade Tickets added!');
+    } catch (e: any) {
+      setNotice(e?.message || 'Unable to refill tickets right now.');
+    } finally {
+      setRefilling(false);
+    }
+  };
+
+  const handleClaimQuest = async () => {
+    if (claimingQuest || status.dailyQuestClaimed) return;
+    setClaimingQuest(true);
+    setNotice(null);
+    try {
+      const res = await api.claimArcadeDailyQuest(userId);
+      const nc = res?.nc ?? status.dailyQuestReward.nc ?? 300;
+      const ton = String(res?.ton ?? status.dailyQuestReward.ton ?? '0.000150');
+      setStatus((prev) => ({ ...prev, dailyQuestClaimed: true }));
+      if (onQuestClaimed) onQuestClaimed(nc, ton);
+      setNotice(`Quest claimed! +${nc} NC & +${ton} GRAM`);
+    } catch (e: any) {
+      setNotice(e?.message || 'Could not claim daily quest yet.');
+    } finally {
+      setClaimingQuest(false);
+    }
+  };
+
+  const handlePlay = (gameId: ActiveGameType) => {
+    if (status.tickets <= 0) {
+      setNotice('No tickets left! Wait for regen or tap Ad +2.');
+      return;
+    }
+    setNotice(null);
+    onSelectGame(gameId);
+  };
+
+  const playedCount = Math.min(status.playedToday.length, status.dailyQuestTarget);
+  const questReady = playedCount >= status.dailyQuestTarget && !status.dailyQuestClaimed;
+  const questPct = Math.min(100, Math.round((playedCount / Math.max(1, status.dailyQuestTarget)) * 100));
 
   return (
     <div className="w-full flex flex-col items-center space-y-3 pb-4">
       <div className="w-full flex items-center justify-between py-1">
         <div className="flex items-center space-x-2.5">
-          <div className="w-9 h-9 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-blue-400">
+          <div className="w-9 h-9 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400">
             <Trophy size={18} />
           </div>
           <div>
-            <h2 className="text-base font-black text-white tracking-wide">NC ARCADE HUB</h2>
-            <p className="text-[11px] font-mono text-slate-400">Full-screen play · Zero mid-game ads</p>
+            <h2 className="text-base font-black text-white tracking-wide">GRAM ARCADE v4</h2>
+            <p className="text-[11px] font-mono text-slate-400">Skill multipliers · Tickets & daily quest</p>
           </div>
         </div>
         <div className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-[10px]">
@@ -98,46 +227,125 @@ export const GameHub: React.FC<GameHubProps> = ({ onSelectGame }) => {
         </div>
       </div>
 
-      <div className="w-full space-y-2.5">
-        {featured.map((g) => (
-          <div key={g.id} className="w-full obsidian-card rounded-2xl p-3.5 border border-amber-400/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <GameLogo id={g.id} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-black text-white truncate">{g.name}</span>
-                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">{g.tag}</span>
-                </div>
-                <p className="text-[11px] text-slate-400 truncate mt-0.5">{g.desc}</p>
-                <div className="text-[10px] font-mono text-emerald-400 font-bold mt-1">{g.reward}</div>
-              </div>
-            </div>
-            <button onClick={() => onSelectGame(g.id)} className="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase shrink-0 cursor-pointer">
-              Play
-            </button>
+      {/* Arcade Tickets Bar */}
+      <div className="w-full obsidian-card rounded-2xl p-3 border border-cyan-400/30 flex items-center justify-between gap-2">
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5">
+            <Ticket size={14} className="text-cyan-400 shrink-0" />
+            <span className="text-xs font-black text-white font-mono">
+              {status.tickets} / {status.maxTickets}
+            </span>
+            {status.tickets < status.maxTickets && status.nextRegenSec > 0 && (
+              <span className="text-[10px] font-mono text-cyan-300/90">
+                +1 in {formatTimer(status.nextRegenSec)}
+              </span>
+            )}
           </div>
-        ))}
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: status.maxTickets }).map((_, i) => (
+              <span
+                key={i}
+                className={`w-4 h-2 rounded-full transition-all ${
+                  i < status.tickets
+                    ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.85)]'
+                    : 'bg-slate-800 border border-white/10'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+        <button
+          onClick={handleRefillTickets}
+          disabled={refilling || status.tickets >= status.maxTickets}
+          className="px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-black text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
+        >
+          <Play size={11} />
+          {refilling ? 'Loading...' : 'Ad +2'}
+        </button>
       </div>
 
-      <div className="w-full grid grid-cols-2 gap-2.5">
-        {classics.map((g) => (
-          <div key={g.id} className="obsidian-card rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2.5">
-            <div className="flex items-start justify-between gap-1.5">
-              <GameLogo id={g.id} />
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold">{g.tag}</span>
-            </div>
-            <div>
-              <div className="text-xs font-black text-white">{g.name}</div>
-              <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{g.desc}</p>
-            </div>
-            <div className="flex items-center justify-between pt-1.5 border-t border-white/10">
-              <span className="text-[10px] font-mono text-emerald-400 font-bold">{g.reward}</span>
-              <button onClick={() => onSelectGame(g.id)} className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black cursor-pointer">
-                Play
-              </button>
+      {/* Daily Arcade Quest Bar */}
+      <div className="w-full obsidian-card rounded-2xl p-3 border border-emerald-400/30 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Gift size={15} className="text-emerald-400 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-black text-white truncate">
+                Play {status.dailyQuestTarget} different games today → +{status.dailyQuestReward.nc} NC &amp; +{status.dailyQuestReward.ton} GRAM
+              </div>
+              <div className="text-[10px] font-mono text-slate-400">
+                Progress: {playedCount} / {status.dailyQuestTarget}
+              </div>
             </div>
           </div>
-        ))}
+          {status.dailyQuestClaimed ? (
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-black text-[10px] shrink-0">
+              Claimed
+            </span>
+          ) : (
+            <button
+              onClick={handleClaimQuest}
+              disabled={!questReady || claimingQuest}
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-black text-[10px] shrink-0 cursor-pointer"
+            >
+              {claimingQuest ? '...' : 'Claim!'}
+            </button>
+          )}
+        </div>
+        <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-full bg-emerald-400 transition-all" style={{ width: `${questPct}%` }} />
+        </div>
+      </div>
+
+      {/* Skill Rewards Legend */}
+      <div className="w-full px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-center text-[10px] font-mono font-bold text-amber-300 tracking-wide">
+        SKILL REWARDS: ★ 1.0× | ★★ 1.5× | ★★★ 2.2×
+      </div>
+
+      {notice && (
+        <div className="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/30 text-[11px] font-mono text-cyan-200 text-center">
+          {notice}
+        </div>
+      )}
+
+      {/* 6 Game Cards in 2-Column Grid */}
+      <div className="w-full grid grid-cols-2 gap-2.5">
+        {GAMES.map((g) => {
+          const best = status.bestScores[g.id];
+          const stars = Math.min(3, Math.max(0, best?.stars || 0));
+          const maxNc = Math.round(g.baseNc * 2.2);
+          return (
+            <div key={g.id} className="obsidian-card rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-1.5">
+                <GameLogo id={g.id} />
+                <span className="text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold text-right leading-tight">
+                  {g.tag}
+                </span>
+              </div>
+              <div>
+                <div className="text-xs font-black text-white">{g.name}</div>
+                <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{g.desc}</p>
+                <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono">
+                  <span className="text-amber-400 tracking-tighter">
+                    {'★'.repeat(stars)}{'☆'.repeat(3 - stars)}
+                  </span>
+                  <span className="text-slate-300">
+                    Best: {best?.score ?? 0}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-white/10">
+                <span className="text-[10px] font-mono text-emerald-400 font-bold">Up to +{maxNc} NC</span>
+                <button
+                  onClick={() => handlePlay(g.id)}
+                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black cursor-pointer"
+                >
+                  Play
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
