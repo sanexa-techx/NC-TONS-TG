@@ -777,6 +777,61 @@ body: JSON.stringify({ ban, reason }),
 return handleResponse(res);
 },
 
+async messageAdminPlayer(userId: string, message: string): Promise<any> {
+  const res = await fetch(`/api/admin/players/${userId}/message`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ message }),
+  });
+  return handleResponse(res);
+},
+
+async freezeAdminPlayerPayout(userId: string, frozen: boolean): Promise<any> {
+  const res = await fetch(`/api/admin/players/${userId}/freeze-payout`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ frozen }),
+  });
+  return handleResponse(res);
+},
+
+async banAdminPlayerCluster(userId: string, reason?: string): Promise<any> {
+  const res = await fetch(`/api/admin/players/${userId}/ban-cluster`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ reason }),
+  });
+  return handleResponse(res);
+},
+
+async getArcadeStatus(userId?: string | number): Promise<any> {
+  const id = userId || getDetectedUser()?.id;
+  const res = await fetch(`/api/games/status${id ? '?userId=' + id : ''}`, {
+    headers: getAuthHeaders(),
+  });
+  return handleResponse(res);
+},
+
+async refillArcadeTickets(userId?: string | number): Promise<any> {
+  const id = userId || getDetectedUser()?.id;
+  const res = await fetch('/api/games/refill-ad', {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ userId: id }),
+  });
+  return handleResponse(res);
+},
+
+async claimArcadeDailyQuest(userId?: string | number): Promise<any> {
+  const id = userId || getDetectedUser()?.id;
+  const res = await fetch('/api/games/claim-daily-quest', {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ userId: id }),
+  });
+  return handleResponse(res);
+},
+
 // v2: Bot Scheduled Repeating Messages & Reaction Verify
 async getScheduledMessages(): Promise<any> {
 const res = await fetch('/api/admin/scheduled-messages', { headers: getAuthHeaders() });
