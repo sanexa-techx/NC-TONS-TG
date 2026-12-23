@@ -125,7 +125,7 @@ export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) =>
 
   return (
     <div className="flex flex-col items-center w-full max-w-md mx-auto px-4 pb-24 pt-2">
-      <GameHub onSelectGame={handleSelectGame} />
+      <GameHub onSelectGame={handleSelectGame} userId={userId} onQuestClaimed={onGameFinished} />
     </div>
   );
 };
