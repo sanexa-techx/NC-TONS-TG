@@ -77,10 +77,6 @@ export const AdminSettingsTab: React.FC<{ onFeedback: (fb: { type: 'success' | '
             <input type="number" step="0.01" value={minWd} onChange={(e) => setMinWd(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
           </div>
           <div>
-            <label className="block text-[11px] font-mono text-slate-400 mb-1">Verify Fee (GRAM)</label>
-            <input type="number" step="0.01" value={verifyFee} onChange={(e) => setVerifyFee(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
-          </div>
-          <div>
             <label className="block text-[11px] font-mono text-slate-400 mb-1">Mined NC / 0.01 GRAM</label>
             <input type="number" step="100" value={swapRate} onChange={(e) => setSwapRate(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
           </div>
@@ -100,11 +96,6 @@ export const AdminSettingsTab: React.FC<{ onFeedback: (fb: { type: 'success' | '
             <label className="block text-[11px] font-mono text-slate-400 mb-1">Weekly WD Limit</label>
             <input type="number" min="1" max="50" value={weeklyWdLimit} onChange={(e) => setWeeklyWdLimit(e.target.value)} className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono" />
           </div>
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-mono text-slate-400 mb-1">Verification Fee Receiver GRAM Wallet</label>
-          <input type="text" value={receiverWallet} onChange={(e) => setReceiverWallet(e.target.value)} placeholder="UQ..." className="w-full bg-slate-950/70 border border-white/10 rounded-lg px-3 py-2 text-xs text-emerald-300 font-mono" />
         </div>
 
         <div>
