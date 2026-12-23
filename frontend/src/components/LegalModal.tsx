@@ -110,7 +110,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <div>
                 <h4 className="font-bold text-white text-xs mb-1">4. Non-Custodial Withdrawals</h4>
                 <p className="text-slate-300">
-                  Withdrawals are sent directly to your specified TON wallet via TonConnect or manual input. You are solely responsible for providing an accurate destination address. Daily ad missions must be completed to unlock the withdrawal gate.
+                  Withdrawals are sent directly to your specified GRAM wallet via TonConnect or manual input (no wallet verification fee required). You are solely responsible for providing an accurate destination address. Withdrawals require clearing the Daily Ad Watch Gate plus the Friend Invitation Rule: at least 3 unique friends for your 1st withdrawal, 2 additional unique friends (5 total) for your 2nd withdrawal, and free unlimited access from your 3rd withdrawal onward. Multi-accounts (same device or IP) are automatically rejected.
                 </p>
               </div>
 
