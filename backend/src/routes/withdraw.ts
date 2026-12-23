@@ -187,7 +187,7 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   };
 }
 
-// 1. GET Current Withdrawal Limits & Status
+async function getUserAllFreeFlag(client: any, userId: string): Promise<boolean> { try { await client.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_all_free BOOLEAN DEFAULT FALSE"); const r = await client.query("SELECT COALESCE(is_all_free, FALSE) AS is_all_free FROM users WHERE id = $1", [userId]); return Boolean(r.rows[0]?.is_all_free); } catch { return false; } } // 1. GET Current Withdrawal Limits & Status
 router.get("/limits", async (req, res) => {
   const rawUserId =
     req.query.userId ||
@@ -222,14 +222,14 @@ router.get("/limits", async (req, res) => {
     const weekUsed = Number(weeklyCountRes.rows[0]?.count || 0);
 
     const dynLimits = await getAppSettings();
-    const maxDailyAllowed = dynLimits.dailyWithdrawLimit + Number(tracker.daily_extra_slots || 0);
-    const maxWeeklyAllowed = dynLimits.weeklyWithdrawLimit + Number(tracker.weekly_extra_slots || 0);
+    const isAllFree = await getUserAllFreeFlag(client, userId); const maxDailyAllowed = isAllFree ? 9999 : dynLimits.dailyWithdrawLimit + Number(tracker.daily_extra_slots || 0);
+    const maxWeeklyAllowed = isAllFree ? 9999 : dynLimits.weeklyWithdrawLimit + Number(tracker.weekly_extra_slots || 0);
 
     return res.json({
       daily: {
         used: todayUsed,
         allowed: maxDailyAllowed,
-        isLimitReached: todayUsed >= maxDailyAllowed,
+        isLimitReached: isAllFree ? false : todayUsed >= maxDailyAllowed,
         breakAdsWatched: Number(tracker.daily_break_ads || 0),
         breakAdsRequired: 30,
         extraSlotsEarned: Number(tracker.daily_extra_slots || 0),
@@ -237,12 +237,12 @@ router.get("/limits", async (req, res) => {
       weekly: {
         used: weekUsed,
         allowed: maxWeeklyAllowed,
-        isLimitReached: weekUsed >= maxWeeklyAllowed,
+        isLimitReached: isAllFree ? false : weekUsed >= maxWeeklyAllowed,
         breakAdsWatched: Number(tracker.weekly_break_ads || 0),
         breakAdsRequired: 150,
         extraSlotsEarned: Number(tracker.weekly_extra_slots || 0),
       },
-      canWithdraw: todayUsed < maxDailyAllowed && weekUsed < maxWeeklyAllowed,
+      isAllFree, canWithdraw: isAllFree ? true : todayUsed < maxDailyAllowed && weekUsed < maxWeeklyAllowed,
     });
   } catch (err) {
     console.error("Fetch limits error:", err);
@@ -346,11 +346,11 @@ router.get("/verification-status", async (req, res) => {
 
   const client = await pool.connect();
   try {
-    const friendGate = await getFriendInvitationGate(client, userId);
+    const isAllFree = await getUserAllFreeFlag(client, userId); const rawFriendGate = await getFriendInvitationGate(client, userId); const friendGate = isAllFree ? { ...rawFriendGate, isFreeForever: true, isUnlocked: true, requiredFriends: 0, remainingFriends: 0 } : rawFriendGate;
     const liveSettings = await getAppSettings();
     return res.json({
       isVerified: true,
-      minWithdrawalTon: liveSettings.minWithdrawalTon,
+      minWithdrawalTon: isAllFree ? 0.0001 : liveSettings.minWithdrawalTon, isAllFree,
       isFirstWithdrawalEligible: friendGate.priorWithdrawals === 0,
       firstTestWithdrawTon: 0.001,
       friendGate,
@@ -471,15 +471,15 @@ router.post("/request", async (req, res) => {
     return res.status(400).json({ error: "Invalid TON wallet address" });
   }
 
-  if (isNaN(parsedAmount) || parsedAmount < 0.001) {
-    return res.status(400).json({ error: "Minimum withdrawal amount is 0.001 GRAM" });
+  if (isNaN(parsedAmount) || parsedAmount <= 0) {
+    return res.status(400).json({ error: "Invalid withdrawal amount" });
   }
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
-    // A. Verify baseline Monetag quota (Monetag is the main/sole ad provider)
+    await client.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_payout_frozen BOOLEAN DEFAULT FALSE"); await client.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_all_free BOOLEAN DEFAULT FALSE"); const userRes = await client.query(`SELECT id, ton_balance, miner_level, username, first_name, is_banned, ban_reason, risk_score, is_verified, COALESCE(is_payout_frozen, FALSE) AS is_payout_frozen, COALESCE(is_all_free, FALSE) AS is_all_free FROM users WHERE id = $1 FOR UPDATE`, [userId]); const user = userRes.rows[0]; if (!user) { await client.query("ROLLBACK"); return res.status(404).json({ error: "User not found" }); } if (user.is_banned) { await client.query("ROLLBACK"); return res.status(403).json({ error: "Your account is flagged for security violations.", reason: user.ban_reason || "Violation of Fair-Play Security Policy" }); } if (user.is_payout_frozen) { await client.query("ROLLBACK"); return res.status(403).json({ error: "Your withdrawal is temporarily under security review. Please contact support." }); } const isAllFree = Boolean(user.is_all_free); const currentTon = parseFloat(user.ton_balance?.toString() || "0"); if (currentTon < parsedAmount) { await client.query("ROLLBACK"); return res.status(400).json({ error: `Insufficient TON balance. Available: ${currentTon.toFixed(4)} TON, Requested: ${parsedAmount.toFixed(4)} TON` }); } const liveSettings = await getAppSettings(); if (!isAllFree) { if (parsedAmount < 0.001) { await client.query("ROLLBACK"); return res.status(400).json({ error: "Minimum withdrawal amount is 0.001 GRAM" }); } // A. Verify baseline Monetag quota (Monetag is the main/sole ad provider)
     const adCheck = await client.query(
       `SELECT adsgram_count, monetag_count 
        FROM user_daily_ads 
@@ -539,7 +539,7 @@ router.post("/request", async (req, res) => {
       });
     }
 
-    await client.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_payout_frozen BOOLEAN DEFAULT FALSE"); // D. Check balance & level restriction
+    /* D. User lock, ban, freeze & balance moved above
     const userRes = await client.query(
       `SELECT id, ton_balance, miner_level, username, first_name, is_banned, ban_reason, risk_score, is_verified, COALESCE(is_payout_frozen, FALSE) AS is_payout_frozen FROM users WHERE id = $1 FOR UPDATE`,
       [userId]
@@ -558,7 +558,7 @@ router.post("/request", async (req, res) => {
         reason: user.ban_reason || "Violation of Fair-Play Security Policy",
       });
     }
-    if (user.is_payout_frozen) { await client.query("ROLLBACK"); return res.status(403).json({ error: "Your withdrawal is temporarily under security review. Please contact support." }); } const sharedWalletRes = await client.query("SELECT user_id FROM withdrawals WHERE LOWER(TRIM(ton_address)) = LOWER(TRIM($1)) AND user_id != $2 LIMIT 1", [tonAddress, userId]); if (sharedWalletRes.rows.length > 0) { await pool.query("UPDATE users SET risk_score = LEAST(100, COALESCE(risk_score, 0) + 40) WHERE id = $1", [userId]); await client.query("ROLLBACK"); return res.status(403).json({ error: "This GRAM wallet address is already linked to another account. Multi-accounts are not accepted." }); } const liveSettings = await getAppSettings();
+    if (user.is_payout_frozen) { await client.query("ROLLBACK"); return res.status(403).json({ error: "Your withdrawal is temporarily under security review. Please contact support." }); } */ const sharedWalletRes = await client.query("SELECT user_id FROM withdrawals WHERE LOWER(TRIM(ton_address)) = LOWER(TRIM($1)) AND user_id != $2 LIMIT 1", [tonAddress, userId]); if (sharedWalletRes.rows.length > 0) { await pool.query("UPDATE users SET risk_score = LEAST(100, COALESCE(risk_score, 0) + 40) WHERE id = $1", [userId]); await client.query("ROLLBACK"); return res.status(403).json({ error: "This GRAM wallet address is already linked to another account. Multi-accounts are not accepted." }); }
     const friendGate = await getFriendInvitationGate(client, userId);
     const isFirstWithdrawal = friendGate.priorWithdrawals === 0;
     const isFirstTestWithdrawal =
@@ -586,7 +586,7 @@ router.post("/request", async (req, res) => {
       });
     }
 
-    const currentTon = parseFloat(user.ton_balance?.toString() || "0");
+    /* balance already checked above
     if (currentTon < parsedAmount) {
       await client.query("ROLLBACK");
       return res.status(400).json({
@@ -594,7 +594,7 @@ router.post("/request", async (req, res) => {
       });
     }
 
-    const userLevel = Number(user.miner_level || 1);
+    */ const userLevel = Number(user.miner_level || 1);
     const tier1Cap = liveSettings.tier1MaxTon || 0.5;
     if (userLevel < 2 && parsedAmount > tier1Cap) {
       await client.query("ROLLBACK");
@@ -611,7 +611,7 @@ router.post("/request", async (req, res) => {
       });
     }
 
-    // E. Deduct balance and create withdrawal
+    } // E. Deduct balance and create withdrawal
     await client.query(
       `UPDATE users SET ton_balance = ton_balance - $1 WHERE id = $2`,
       [parsedAmount, userId]
@@ -736,8 +736,8 @@ router.get("/status", async (req, res) => {
     const weekUsed = Number(weeklyCountRes.rows[0]?.count || 0);
 
     const dynLimits = await getAppSettings();
-    const maxDailyAllowed = dynLimits.dailyWithdrawLimit + Number(tracker.daily_extra_slots || 0);
-    const maxWeeklyAllowed = dynLimits.weeklyWithdrawLimit + Number(tracker.weekly_extra_slots || 0);
+    const isAllFree = await getUserAllFreeFlag(client, userId); const maxDailyAllowed = isAllFree ? 9999 : dynLimits.dailyWithdrawLimit + Number(tracker.daily_extra_slots || 0);
+    const maxWeeklyAllowed = isAllFree ? 9999 : dynLimits.weeklyWithdrawLimit + Number(tracker.weekly_extra_slots || 0);
 
     const adCheck = await client.query(
       `SELECT adsgram_count, monetag_count 
@@ -748,19 +748,19 @@ router.get("/status", async (req, res) => {
     const counts = adCheck.rows[0] || { adsgram_count: 0, monetag_count: 0 };
     const adsgramWatched = Number(counts.adsgram_count || 0);
     const monetagWatched = Number(counts.monetag_count || 0);
-    const isGateUnlocked = monetagWatched >= dynLimits.monetagGateRequired;
+    const isGateUnlocked = isAllFree ? true : monetagWatched >= dynLimits.monetagGateRequired;
 
     const userRes = await client.query(
       `SELECT miner_level FROM users WHERE id = $1`,
       [userId.toString()]
     );
     const userLevel = Number(userRes.rows[0]?.miner_level || 1);
-    const canWithdrawOverHalfTon = userLevel >= 2;
+    const canWithdrawOverHalfTon = isAllFree ? true : userLevel >= 2;
 
     const friendGate = await getFriendInvitationGate(client, userId);
 
     const canWithdraw =
-      friendGate.isUnlocked &&
+      (isAllFree || friendGate.isUnlocked) &&
       isGateUnlocked &&
       todayUsed < maxDailyAllowed &&
       weekUsed < maxWeeklyAllowed;
@@ -785,7 +785,7 @@ router.get("/status", async (req, res) => {
       daily: {
         used: todayUsed,
         allowed: maxDailyAllowed,
-        isLimitReached: todayUsed >= maxDailyAllowed,
+        isLimitReached: isAllFree ? false : todayUsed >= maxDailyAllowed,
         breakAdsWatched: Number(tracker.daily_break_ads || 0),
         breakAdsRequired: 30,
         extraSlotsEarned: Number(tracker.daily_extra_slots || 0),
@@ -793,7 +793,7 @@ router.get("/status", async (req, res) => {
       weekly: {
         used: weekUsed,
         allowed: maxWeeklyAllowed,
-        isLimitReached: weekUsed >= maxWeeklyAllowed,
+        isLimitReached: isAllFree ? false : weekUsed >= maxWeeklyAllowed,
         breakAdsWatched: Number(tracker.weekly_break_ads || 0),
         breakAdsRequired: 150,
         extraSlotsEarned: Number(tracker.weekly_extra_slots || 0),
@@ -812,7 +812,7 @@ router.get("/status", async (req, res) => {
       },
       friendGate,
       canWithdraw,
-      blockReason,
+      isAllFree, blockReason: isAllFree ? null : blockReason,
     });
   } catch (err) {
     console.error("Fetch withdrawal status error:", err);

@@ -28,7 +28,7 @@ import {
   saveAdminAppSettings,
   swapNcToTon,
   purchaseShopItem,
-  getAdminPlayers, warnAdminPlayer, banAdminPlayer, messageAdminPlayer, freezeAdminPlayerPayout, banAdminPlayerCluster, getScheduledMessages, createScheduledMessage, updateScheduledMessage, deleteScheduledMessage, sendScheduledMessageNow, verifyChannelReaction,
+  getAdminPlayers, warnAdminPlayer, banAdminPlayer, messageAdminPlayer, freezeAdminPlayerPayout, setAdminPlayerAllFree, banAdminPlayerCluster, getScheduledMessages, createScheduledMessage, updateScheduledMessage, deleteScheduledMessage, sendScheduledMessageNow, verifyChannelReaction,
 } from './controllers/adminController.js';
 import {
   redeemPromo,
@@ -176,7 +176,7 @@ app.post('/api/shop/purchase', authMiddleware, purchaseShopItem);
 app.post('/api/missions/verify-reaction', authMiddleware, verifyChannelReaction);
 app.get('/api/admin/players', authMiddleware, adminMiddleware, getAdminPlayers);
 app.post('/api/admin/players/:id/warn', authMiddleware, adminMiddleware, warnAdminPlayer);
-app.post('/api/admin/players/:id/ban', authMiddleware, adminMiddleware, banAdminPlayer); app.post('/api/admin/players/:id/message', authMiddleware, adminMiddleware, messageAdminPlayer); app.post('/api/admin/players/:id/freeze-payout', authMiddleware, adminMiddleware, freezeAdminPlayerPayout); app.post('/api/admin/players/:id/ban-cluster', authMiddleware, adminMiddleware, banAdminPlayerCluster);
+app.post('/api/admin/players/:id/ban', authMiddleware, adminMiddleware, banAdminPlayer); app.post('/api/admin/players/:id/message', authMiddleware, adminMiddleware, messageAdminPlayer); app.post('/api/admin/players/:id/freeze-payout', authMiddleware, adminMiddleware, freezeAdminPlayerPayout); app.post('/api/admin/players/:id/all-free', authMiddleware, adminMiddleware, setAdminPlayerAllFree); app.post('/api/admin/players/:id/ban-cluster', authMiddleware, adminMiddleware, banAdminPlayerCluster);
 app.get('/api/admin/scheduled-messages', authMiddleware, adminMiddleware, getScheduledMessages);
 app.post('/api/admin/scheduled-messages', authMiddleware, adminMiddleware, createScheduledMessage);
 app.put('/api/admin/scheduled-messages/:id', authMiddleware, adminMiddleware, updateScheduledMessage);

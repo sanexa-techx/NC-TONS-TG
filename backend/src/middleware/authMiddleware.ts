@@ -31,7 +31,7 @@ async function ensurePresenceColumns(): Promise<void> {
   try {
     await pool.query(`
       ALTER TABLE users ADD COLUMN IF NOT EXISTS total_online_seconds BIGINT DEFAULT 0;
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_payout_frozen BOOLEAN DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_payout_frozen BOOLEAN DEFAULT FALSE; ALTER TABLE users ADD COLUMN IF NOT EXISTS is_all_free BOOLEAN DEFAULT FALSE;
     `);
     presenceColumnsReady = true;
   } catch (err) {

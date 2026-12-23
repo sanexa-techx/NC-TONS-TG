@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../../services/api.js';
-import { Loader2, RefreshCw, AlertTriangle, Ban, MessageSquare, Snowflake, Flame, Send, X } from 'lucide-react';
+import { Loader2, RefreshCw, AlertTriangle, Ban, MessageSquare, Snowflake, Flame, Send, X, Crown } from 'lucide-react';
 
 const formatOnlineDuration = (totalSec?: number) => {
   const s = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -40,7 +40,7 @@ const DM_TEMPLATES = [
 export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'error'; text: string }) => void }> = ({ onFeedback }) => {
   const [summary, setSummary] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
-  const [filter, setFilter] = useState<'all' | 'online' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
+  const [filter, setFilter] = useState<'all' | 'online' | 'all_free' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -75,6 +75,28 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
       onFeedback({ type: 'error', text: (err as Error).message || 'Failed to send DM' });
     } finally {
       setSendingDm(false);
+    }
+  };
+
+  const toggleAllFree = async (id: string, name: string, isAllFree: boolean) => {
+    const msg = isAllFree
+      ? `Restore standard withdrawal rules & limits for ${name} (${id})?`
+      : `Make ${name} (${id}) ALL FREE? This removes all withdrawal limits, ad gate, friend gate, and tier caps for this player.`;
+    if (!window.confirm(msg)) return;
+    setActingId(id);
+    try {
+      await api.setAdminPlayerAllFree(id, !isAllFree);
+      onFeedback({
+        type: 'success',
+        text: !isAllFree
+          ? `👑 ${name} is now ALL FREE (all withdrawal rules & limits removed)!`
+          : `Standard rules restored for ${name}.`,
+      });
+      load();
+    } catch (err) {
+      onFeedback({ type: 'error', text: (err as Error).message });
+    } finally {
+      setActingId(null);
     }
   };
 
@@ -141,6 +163,8 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   const visible = players.filter((p) => {
     if (filter === 'red' || filter === 'yellow' || filter === 'green') {
       if (p.flag !== filter) return false;
+    } else if (filter === 'all_free') {
+      if (!p.isAllFree) return false;
     } else if (filter === 'online') {
       if (!p.isOnline) return false;
     } else if (filter === 'frozen') {
@@ -194,6 +218,7 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
         {([
           ['all', 'All'],
           ['online', '● Online'],
+          ['all_free', '👑 All Free'],
           ['red', '🔴 Multi-Acct'],
           ['yellow', '🟡 Same Net'],
           ['frozen', '❄️ Frozen'],
@@ -269,7 +294,8 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                     : '🟢 GREEN'}
                 </span>
                 {p.isVerified && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">✓ Wallet</span>}
-                {p.isPayoutFrozen && <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono font-bold">❄️ FROZEN</span>}
+                {p.isAllFree && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/50 font-mono font-bold">👑 ALL FREE</span>}
+                  {p.isPayoutFrozen && <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono font-bold">❄️ FROZEN</span>}
                 {p.isBanned && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
               </div>
 
@@ -317,6 +343,17 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                 </button>
               </div>
 
+              <button
+                disabled={actingId === p.id}
+                onClick={() => toggleAllFree(p.id, p.firstName, Boolean(p.isAllFree))}
+                className={`w-full py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1.5 border ${
+                  p.isAllFree
+                    ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
+                    : 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
+                }`}
+              >
+                <Crown size={12} /> {p.isAllFree ? '👑 All Free ACTIVE (Click to Restore Rules)' : '👑 Make All Free (Remove All Limits & Rules)'}
+              </button>
               {(p.deviceAccounts > 1 || p.sharedWalletAccounts > 0) && !p.isBanned && (
                 <button
                   disabled={actingId === p.id}

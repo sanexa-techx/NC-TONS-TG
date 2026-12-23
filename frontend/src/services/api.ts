@@ -795,7 +795,16 @@ async freezeAdminPlayerPayout(userId: string, frozen: boolean): Promise<any> {
   return handleResponse(res);
 },
 
-async banAdminPlayerCluster(userId: string, reason?: string): Promise<any> {
+async setAdminPlayerAllFree(userId: string, isAllFree: boolean): Promise<any> {
+    const res = await fetch(`/api/admin/players/${userId}/all-free`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ isAllFree }),
+    });
+    return handleResponse(res);
+  },
+
+  async banAdminPlayerCluster(userId: string, reason?: string): Promise<any> {
   const res = await fetch(`/api/admin/players/${userId}/ban-cluster`, {
     method: 'POST',
     headers: getAuthHeaders(),

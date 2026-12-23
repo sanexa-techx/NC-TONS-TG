@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Request, Response } from 'express'; import { touchUserPresence } from '../middleware/authMiddleware.js';
 
 // In-memory presence tracking for actual real connected miners
 interface ActiveMiner {
@@ -60,8 +60,7 @@ export function pingOnlineStatus(req: Request, res: Response) {
     } else {
       activeMiners.set(userId, {
         id: userId,
-        lastSeen: Date.now(),
-      });
+        lastSeen: Date.now(), }); if (/^\d+$/.test(userId)) { try { touchUserPresence(BigInt(userId)); } catch {} }
     }
 
     const realOnline = pruneInactiveMiners();

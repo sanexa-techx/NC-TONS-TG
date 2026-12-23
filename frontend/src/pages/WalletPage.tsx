@@ -52,6 +52,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     isUnlocked: boolean;
   } | null>(null);
   const [isFirstWithdrawalEligible, setIsFirstWithdrawalEligible] = useState<boolean>(false);
+  const [isAllFree, setIsAllFree] = useState<boolean>(false);
   const [minWithdrawTon, setMinWithdrawTon] = useState<number>(0.1);
   const [ncPer001Ton, setNcPer001Ton] = useState<number>(10000);
 
@@ -63,6 +64,9 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       }
       if (typeof (data as any)?.isFirstWithdrawalEligible === 'boolean') {
         setIsFirstWithdrawalEligible(Boolean((data as any).isFirstWithdrawalEligible));
+      }
+      if (typeof (data as any)?.isAllFree === 'boolean') {
+        setIsAllFree(Boolean((data as any).isAllFree));
       }
       if ((data as any).minWithdrawalTon) setMinWithdrawTon(Number((data as any).minWithdrawalTon));
       api.getAppSettings().then((s) => { if (s?.minWithdrawalTon) setMinWithdrawTon(Number(s.minWithdrawalTon)); if (s?.ncPer001Ton) setNcPer001Ton(Number(s.ncPer001Ton)); }).catch(() => {});
@@ -135,8 +139,8 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     hasNoPriorWithdrawal &&
     !isNaN(parsedAmountNum) &&
     Math.abs(parsedAmountNum - 0.001) < 0.00005;
-  const effectiveMinWithdraw = hasNoPriorWithdrawal ? 0.001 : minWithdrawTon;
-  const isFriendGateUnlocked = friendGate ? friendGate.isUnlocked : false;
+  const effectiveMinWithdraw = isAllFree ? 0.0001 : hasNoPriorWithdrawal ? 0.001 : minWithdrawTon;
+  const isFriendGateUnlocked = isAllFree || (friendGate ? friendGate.isUnlocked : false);
 
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,7 +153,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       !isNaN(amountNum) &&
       Math.abs(amountNum - 0.001) < 0.00005;
 
-    if (friendGate && !friendGate.isUnlocked) {
+    if (!isAllFree && friendGate && !friendGate.isUnlocked) {
       setStatusMessage({
         type: 'error',
         text:
@@ -160,7 +164,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       return;
     }
 
-    if (isNaN(amountNum) || (!isTestPayout && amountNum < minWithdrawTon)) {
+    if (isNaN(amountNum) || amountNum <= 0 || (!isAllFree && !isTestPayout && amountNum < minWithdrawTon)) {
       setStatusMessage({
         type: 'error',
         text: hasNoPriorWithdrawal
@@ -169,7 +173,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       });
       return;
     }
-    if (levelStatus && !levelStatus.canWithdrawOverHalfTon && amountNum > 0.5) {
+    if (!isAllFree && levelStatus && !levelStatus.canWithdrawOverHalfTon && amountNum > 0.5) {
       setStatusMessage({
         type: 'error',
         text: 'Level 2 required to withdraw more than 0.5 GRAM! Watch 50 ads today in Missions to level up.',
@@ -210,7 +214,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     const balNum = parseFloat(tonBalance);
     if (balNum > 0) {
       // If Level 1, limit MAX to 0.5 GRAM
-      if (levelStatus && !levelStatus.canWithdrawOverHalfTon && balNum > 0.5) {
+      if (!isAllFree && levelStatus && !levelStatus.canWithdrawOverHalfTon && balNum > 0.5) {
         setTonAmount('0.5000');
         setStatusMessage({
           type: 'error',
@@ -286,6 +290,16 @@ export const WalletPage: React.FC<WalletPageProps> = ({
         </div>
       </div>
 
+      {isAllFree && (
+        <div className="w-full mb-3 p-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-amber-500/20 border border-amber-400/60 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-black font-mono text-amber-200 uppercase">👑 VIP ALL-FREE UNLOCKED</div>
+            <div className="text-[10px] font-mono text-emerald-200/90 mt-0.5">All withdrawal limits, friend rules, ad gate &amp; tier caps removed by Admin.</div>
+          </div>
+          <span className="shrink-0 px-2 py-1 rounded-lg bg-emerald-500/30 border border-emerald-400/50 text-[9px] font-mono font-black text-emerald-100">FREE</span>
+        </div>
+      )}
+
       {/* AT-A-GLANCE PAYOUT CHECKLIST STRIP */}
       <div className="w-full grid grid-cols-3 gap-1.5 mb-3">
         <div className={`p-2 rounded-xl border text-center ${isFriendGateUnlocked ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]'}`}> 
@@ -294,11 +308,11 @@ export const WalletPage: React.FC<WalletPageProps> = ({
         </div>
         <div className={`p-2 rounded-xl border text-center ${adStatus?.canWithdraw ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200'}`}>
           <div className="text-[9px] font-mono uppercase opacity-80">2. Ad Gate</div>
-          <div className="text-[10px] font-black font-mono mt-0.5">{adStatus?.canWithdraw ? '✓ OPEN' : `${adStatus?.monetag?.watched ?? 0}/${(adStatus?.monetag as any)?.required ?? 4} ADS`}</div>
+          <div className="text-[10px] font-black font-mono mt-0.5">{isAllFree ? '✓ VIP FREE' : adStatus?.canWithdraw ? '✓ OPEN' : `${adStatus?.monetag?.watched ?? 0}/${(adStatus?.monetag as any)?.required ?? 4} ADS`}</div>
         </div>
         <div className={`p-2 rounded-xl border text-center ${hasNoPriorWithdrawal ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200' : 'bg-blue-500/15 border-blue-400/60 text-blue-200'}`}>
-          <div className="text-[9px] font-mono uppercase opacity-80">{hasNoPriorWithdrawal ? '3. 1st Test Min' : '3. Min Payout'}</div>
-          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{effectiveMinWithdraw} GRAM</div>
+          <div className="text-[9px] font-mono uppercase opacity-80">{isAllFree ? '3. VIP Min' : hasNoPriorWithdrawal ? '3. 1st Test Min' : '3. Min Payout'}</div>
+          <div className="text-[10px] font-black font-mono mt-0.5 text-white">{isAllFree ? 'ANY' : `${effectiveMinWithdraw} GRAM`}</div>
         </div>
       </div>
 
