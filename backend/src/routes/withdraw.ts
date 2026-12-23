@@ -73,6 +73,120 @@ export async function getOrCreateLimitTracker(client: any, userId: number | stri
   return tracker;
 }
 
+// Helper: Anti-multi-account Friend Invitation Gate (1st: 3, 2nd: +2 = 5 total, 3rd+: Free)
+export async function getFriendInvitationGate(client: any, userId: number | string | bigint) {
+  const uid = userId.toString();
+
+  const priorWdRes = await client.query(
+    `SELECT COUNT(*)::INT as count FROM withdrawals WHERE user_id = $1 AND status != 'REJECTED'`,
+    [uid]
+  );
+  const priorWithdrawals = Number(priorWdRes.rows[0]?.count || 0);
+  const stage = priorWithdrawals === 0 ? 1 : priorWithdrawals === 1 ? 2 : 3;
+  const requiredFriends = stage === 1 ? 3 : stage === 2 ? 5 : 0;
+  const isFreeForever = priorWithdrawals >= 2;
+
+  const inviterHashes = new Set<string>();
+  const inviterIps = new Set<string>();
+
+  const inviterRes = await client.query(
+    `SELECT primary_device_hash FROM users WHERE id = $1`,
+    [uid]
+  );
+  if (inviterRes.rows[0]?.primary_device_hash) {
+    inviterHashes.add(String(inviterRes.rows[0].primary_device_hash));
+  }
+
+  const inviterDevicesRes = await client.query(
+    `SELECT device_hash, ip_address FROM user_devices WHERE user_id = $1`,
+    [uid]
+  );
+  for (const row of inviterDevicesRes.rows) {
+    if (row.device_hash) inviterHashes.add(String(row.device_hash));
+    if (row.ip_address) inviterIps.add(String(row.ip_address));
+  }
+
+  const referredRes = await client.query(
+    `SELECT DISTINCT u.id::TEXT as id, u.is_banned, u.risk_score, u.primary_device_hash
+     FROM users u
+     WHERE u.id != $1
+       AND (u.referred_by = $1 OR EXISTS (
+         SELECT 1 FROM referrals r WHERE r.referrer_id = $1 AND r.referee_id = u.id
+       ))`,
+    [uid]
+  );
+  const referredUsers = referredRes.rows;
+
+  const devicesByUser = new Map<string, { hashes: string[]; ips: string[] }>();
+  if (referredUsers.length > 0) {
+    const refIds = referredUsers.map((u: any) => u.id);
+    const refDevicesRes = await client.query(
+      `SELECT user_id::TEXT as user_id, device_hash, ip_address FROM user_devices WHERE user_id = ANY($1::BIGINT[])`,
+      [refIds]
+    );
+    for (const row of refDevicesRes.rows) {
+      const key = String(row.user_id);
+      if (!devicesByUser.has(key)) devicesByUser.set(key, { hashes: [], ips: [] });
+      const entry = devicesByUser.get(key)!;
+      if (row.device_hash) entry.hashes.push(String(row.device_hash));
+      if (row.ip_address) entry.ips.push(String(row.ip_address));
+    }
+  }
+
+  const seenHashes = new Set<string>();
+  const seenIps = new Set<string>();
+  let validFriends = 0;
+  let rejectedMultiAccounts = 0;
+
+  for (const friend of referredUsers) {
+    const friendHashes = new Set<string>();
+    const friendIps = new Set<string>();
+    if (friend.primary_device_hash) friendHashes.add(String(friend.primary_device_hash));
+    const devEntry = devicesByUser.get(String(friend.id));
+    if (devEntry) {
+      for (const h of devEntry.hashes) friendHashes.add(h);
+      for (const ip of devEntry.ips) friendIps.add(ip);
+    }
+
+    const isBannedOrRisky = Boolean(friend.is_banned) || Number(friend.risk_score || 0) >= 70;
+    let isMulti = false;
+    for (const h of friendHashes) {
+      if (inviterHashes.has(h) || seenHashes.has(h)) {
+        isMulti = true;
+        break;
+      }
+    }
+    if (!isMulti) {
+      for (const ip of friendIps) {
+        if (inviterIps.has(ip) || seenIps.has(ip)) {
+          isMulti = true;
+          break;
+        }
+      }
+    }
+
+    if (isBannedOrRisky || isMulti) {
+      rejectedMultiAccounts += 1;
+    } else {
+      validFriends += 1;
+      for (const h of friendHashes) seenHashes.add(h);
+      for (const ip of friendIps) seenIps.add(ip);
+    }
+  }
+
+  return {
+    stage,
+    priorWithdrawals,
+    validFriends,
+    totalReferred: referredUsers.length,
+    rejectedMultiAccounts,
+    requiredFriends,
+    remainingFriends: Math.max(0, requiredFriends - validFriends),
+    isFreeForever,
+    isUnlocked: isFreeForever || validFriends >= requiredFriends,
+  };
+}
+
 // 1. GET Current Withdrawal Limits & Status
 router.get("/limits", async (req, res) => {
   const rawUserId =
@@ -232,27 +346,14 @@ router.get("/verification-status", async (req, res) => {
 
   const client = await pool.connect();
   try {
-    const userRes = await client.query(
-      `SELECT id, is_verified, verified_at FROM users WHERE id = $1`,
-      [userId]
-    );
-    const user = userRes.rows[0];
-    const priorWdRes = await client.query(`SELECT COUNT(*)::INT as count FROM withdrawals WHERE user_id = $1 AND status != 'REJECTED'`, [userId]);
-    const isFirstWithdrawalEligible = Number(priorWdRes.rows[0]?.count || 0) === 0;
+    const friendGate = await getFriendInvitationGate(client, userId);
     const liveSettings = await getAppSettings();
-    const adminWallet =
-      liveSettings.verificationReceiverWallet ||
-      process.env.ADMIN_RECEIVER_WALLET ||
-      process.env.ADMIN_WALLET_ADDRESS ||
-      "UQC7H_l-uAuupnB1tplVxMCKeImLbv1vzJhKnVDDJyg9V97v";
     return res.json({
-      isVerified: Boolean(user?.is_verified),
-      verifiedAt: user?.verified_at || null,
-      feeTon: liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, ""),
-      feeNano: String(Math.round(liveSettings.walletVerificationFeeTon * 1e9)), minWithdrawalTon: liveSettings.minWithdrawalTon,
-      adminReceiverWallet: adminWallet,
-      isFirstWithdrawalEligible,
+      isVerified: true,
+      minWithdrawalTon: liveSettings.minWithdrawalTon,
+      isFirstWithdrawalEligible: friendGate.priorWithdrawals === 0,
       firstTestWithdrawTon: 0.001,
+      friendGate,
     });
   } catch (err) {
     console.error("Error fetching verification status:", err);
@@ -458,14 +559,23 @@ router.post("/request", async (req, res) => {
       });
     }
     const liveSettings = await getAppSettings();
-    const priorWdCheck = await client.query(
-      `SELECT COUNT(*)::INT as count FROM withdrawals WHERE user_id = $1 AND status != 'REJECTED'`,
-      [userId]
-    );
-    const isFirstWithdrawal = Number(priorWdCheck.rows[0]?.count || 0) === 0;
+    const friendGate = await getFriendInvitationGate(client, userId);
+    const isFirstWithdrawal = friendGate.priorWithdrawals === 0;
     const isFirstTestWithdrawal =
       isFirstWithdrawal && Math.abs(parsedAmount - 0.001) < 0.00005;
-    const feeLabel = liveSettings.walletVerificationFeeTon.toFixed(4).replace(/\.?0+$/, "");
+
+    if (!friendGate.isUnlocked) {
+      await client.query("ROLLBACK");
+      const ruleText =
+        friendGate.stage === 1
+          ? `Invite ${friendGate.remainingFriends} more unique friend(s) (${friendGate.validFriends}/3) to unlock your 1st withdrawal.`
+          : `Invite ${friendGate.remainingFriends} more unique friend(s) (${friendGate.validFriends}/5 total) to unlock your 2nd withdrawal.`;
+      return res.status(403).json({
+        error: `Friend invitation required: ${ruleText} Multi-accounts are not accepted.`,
+        friendGateRequired: true,
+        friendGate,
+      });
+    }
 
     if (!isFirstTestWithdrawal && parsedAmount < liveSettings.minWithdrawalTon) {
       await client.query("ROLLBACK");
@@ -473,14 +583,6 @@ router.post("/request", async (req, res) => {
         error: isFirstWithdrawal
           ? `Minimum withdrawal is ${liveSettings.minWithdrawalTon} GRAM (or enter 0.001 GRAM for your first-time test payout).`
           : `Minimum withdrawal is ${liveSettings.minWithdrawalTon} GRAM.`,
-      });
-    }
-    if (!isFirstTestWithdrawal && !user.is_verified && liveSettings.walletVerificationFeeTon > 0) {
-      await client.query("ROLLBACK");
-      return res.status(403).json({
-        error: `${feeLabel} GRAM account verification required! Complete one-time anti-bot verification to unlock withdrawals.`,
-        verificationRequired: true,
-        feeTon: feeLabel,
       });
     }
 
@@ -655,13 +757,21 @@ router.get("/status", async (req, res) => {
     const userLevel = Number(userRes.rows[0]?.miner_level || 1);
     const canWithdrawOverHalfTon = userLevel >= 2;
 
+    const friendGate = await getFriendInvitationGate(client, userId);
+
     const canWithdraw =
+      friendGate.isUnlocked &&
       isGateUnlocked &&
       todayUsed < maxDailyAllowed &&
       weekUsed < maxWeeklyAllowed;
 
     let blockReason: string | null = null;
-    if (!isGateUnlocked) {
+    if (!friendGate.isUnlocked) {
+      blockReason =
+        friendGate.stage === 1
+          ? `Friend invitation required: Invite ${friendGate.remainingFriends} more unique friend(s) (${friendGate.validFriends}/3) for your 1st withdrawal. Multi-accounts are not accepted.`
+          : `Friend invitation required: Invite ${friendGate.remainingFriends} more unique friend(s) (${friendGate.validFriends}/5 total) for your 2nd withdrawal. Multi-accounts are not accepted.`;
+    } else if (!isGateUnlocked) {
       blockReason =
         `Daily withdrawal gate locked: Watch ${dynLimits.monetagGateRequired} Monetag ads today`;
     } else if (todayUsed >= maxDailyAllowed) {
@@ -700,6 +810,7 @@ router.get("/status", async (req, res) => {
         canWithdrawOverHalfTon,
         maxWithdrawTon: canWithdrawOverHalfTon ? null : dynLimits.tier1MaxTon,
       },
+      friendGate,
       canWithdraw,
       blockReason,
     });
