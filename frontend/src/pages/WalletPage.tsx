@@ -2,13 +2,12 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { TonConnectButton, useTonAddress } from '@tonconnect/ui-react';
 import { WithdrawalRecord, DailyAdStatusResponse, LevelStatusResponse } from '../types/index.js';
 import { api } from '../services/api.js';
-import { Wallet, ArrowDownRight, Clock, CheckCircle2, XCircle, AlertCircle, Loader2, ShieldCheck, Lock } from 'lucide-react';
+import { Wallet, ArrowDownRight, Clock, CheckCircle2, XCircle, AlertCircle, Loader2, ShieldCheck, Lock, Users } from 'lucide-react';
 import { TonIcon, NcIcon } from '../components/icons/index.js';
 import { PromoRedeemCard } from '../components/PromoRedeemCard.js';
 import { useAdManager } from '../hooks/useAdManager.js';
 import { LegalModal } from '../components/LegalModal.js';
 import WithdrawalLimitsCard from '../components/WithdrawalLimitsCard.js';
-import { WalletVerificationCard } from '../components/WalletVerificationCard.js';
 import { NcTonSwapCard } from '../components/NcTonSwapCard.js';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
@@ -41,24 +40,34 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   const [limitsRefreshKey, setLimitsRefreshKey] = useState<number>(0);
   const [levelStatus, setLevelStatus] = useState<LevelStatusResponse | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null);
-  const [isAccountVerified, setIsAccountVerified] = useState<boolean>(false);
-  const [verifyFeeTon, setVerifyFeeTon] = useState<string>('0.05');
+  const [friendGate, setFriendGate] = useState<{
+    stage: number;
+    priorWithdrawals: number;
+    validFriends: number;
+    totalReferred: number;
+    rejectedMultiAccounts: number;
+    requiredFriends: number;
+    remainingFriends: number;
+    isFreeForever: boolean;
+    isUnlocked: boolean;
+  } | null>(null);
   const [isFirstWithdrawalEligible, setIsFirstWithdrawalEligible] = useState<boolean>(false);
   const [minWithdrawTon, setMinWithdrawTon] = useState<number>(0.1);
   const [ncPer001Ton, setNcPer001Ton] = useState<number>(10000);
 
-  const fetchVerification = useCallback(async () => {
+  const fetchGateStatus = useCallback(async () => {
     try {
       const data = await api.getAccountVerificationStatus(userId);
-      setIsAccountVerified(Boolean(data.isVerified));
-      if (data?.feeTon) setVerifyFeeTon(String(data.feeTon));
+      if ((data as any)?.friendGate) {
+        setFriendGate((data as any).friendGate);
+      }
       if (typeof (data as any)?.isFirstWithdrawalEligible === 'boolean') {
         setIsFirstWithdrawalEligible(Boolean((data as any).isFirstWithdrawalEligible));
       }
       if ((data as any).minWithdrawalTon) setMinWithdrawTon(Number((data as any).minWithdrawalTon));
-      api.getAppSettings().then((s) => { if (s?.minWithdrawalTon) setMinWithdrawTon(Number(s.minWithdrawalTon)); if (s?.ncPer001Ton) setNcPer001Ton(Number(s.ncPer001Ton)); if ((s as any)?.walletVerificationFeeTon && !data?.feeTon) { setVerifyFeeTon(Number((s as any).walletVerificationFeeTon).toFixed(4).replace(/\.?0+$/, '')); } }).catch(() => {});
+      api.getAppSettings().then((s) => { if (s?.minWithdrawalTon) setMinWithdrawTon(Number(s.minWithdrawalTon)); if (s?.ncPer001Ton) setNcPer001Ton(Number(s.ncPer001Ton)); }).catch(() => {});
     } catch (e) {
-      console.warn('Could not fetch account verification status:', e);
+      console.warn('Could not fetch friend gate status:', e);
     }
   }, [userId]);
 
@@ -115,8 +124,8 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     fetchAdStatus();
     fetchWithdrawalStatus();
     fetchLevelStatus();
-    fetchVerification();
-  }, [fetchHistory, fetchAdStatus, fetchWithdrawalStatus, fetchLevelStatus, fetchVerification]);
+    fetchGateStatus();
+  }, [fetchHistory, fetchAdStatus, fetchWithdrawalStatus, fetchLevelStatus, fetchGateStatus]);
 
   const hasNoPriorWithdrawal =
     isFirstWithdrawalEligible ||
@@ -127,6 +136,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
     !isNaN(parsedAmountNum) &&
     Math.abs(parsedAmountNum - 0.001) < 0.00005;
   const effectiveMinWithdraw = hasNoPriorWithdrawal ? 0.001 : minWithdrawTon;
+  const isFriendGateUnlocked = friendGate ? friendGate.isUnlocked : false;
 
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,12 +149,13 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       !isNaN(amountNum) &&
       Math.abs(amountNum - 0.001) < 0.00005;
 
-    if (!isAccountVerified && !isTestPayout) {
+    if (friendGate && !friendGate.isUnlocked) {
       setStatusMessage({
         type: 'error',
-        text: hasNoPriorWithdrawal
-          ? `Account verification required! Pay the one-time ${verifyFeeTon} GRAM anti-bot fee above (or enter 0.001 GRAM for your first-time test payout).`
-          : `Account verification required! Please pay the one-time ${verifyFeeTon} GRAM anti-bot fee above to unlock withdrawals.`,
+        text:
+          friendGate.stage === 1
+            ? `Friend invitation required: Invite ${friendGate.remainingFriends} more unique friend(s) (${friendGate.validFriends}/3) to unlock your 1st withdrawal. Multi-accounts are not accepted.`
+            : `Friend invitation required: Invite ${friendGate.remainingFriends} more unique friend(s) (${friendGate.validFriends}/5 total) to unlock your 2nd withdrawal. Multi-accounts are not accepted.`,
       });
       return;
     }
@@ -176,7 +187,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       });
       setTonAmount('');
       setIsFirstWithdrawalEligible(false);
-      fetchVerification();
+      fetchGateStatus();
       fetchHistory();
       fetchAdStatus();
       fetchWithdrawalStatus();
@@ -277,9 +288,9 @@ export const WalletPage: React.FC<WalletPageProps> = ({
 
       {/* AT-A-GLANCE PAYOUT CHECKLIST STRIP */}
       <div className="w-full grid grid-cols-3 gap-1.5 mb-3">
-        <div className={`p-2 rounded-xl border text-center ${isAccountVerified ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]'}`}>
-          <div className="text-[9px] font-mono uppercase opacity-80">1. Wallet</div>
-          <div className="text-[10px] font-black font-mono mt-0.5">{isAccountVerified ? '✓ VERIFIED' : '🔒 VERIFY'}</div>
+        <div className={`p-2 rounded-xl border text-center ${isFriendGateUnlocked ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]'}`}> 
+          <div className="text-[9px] font-mono uppercase opacity-80">1. Friends</div>
+          <div className="text-[10px] font-black font-mono mt-0.5">{friendGate?.isFreeForever ? '✓ FREE' : isFriendGateUnlocked ? `✓ ${friendGate?.validFriends ?? 0}/${friendGate?.requiredFriends ?? 3}` : `🔒 ${friendGate?.validFriends ?? 0}/${friendGate?.requiredFriends ?? 3}`}</div>
         </div>
         <div className={`p-2 rounded-xl border text-center ${adStatus?.canWithdraw ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300' : 'bg-amber-500/15 border-amber-400/70 text-amber-200'}`}>
           <div className="text-[9px] font-mono uppercase opacity-80">2. Ad Gate</div>
@@ -448,7 +459,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({
             {hasNoPriorWithdrawal && (
               <div className="mt-2 p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-between gap-2">
                 <span className="text-[10px] font-mono text-emerald-200 leading-tight">
-                  First-Time Test Payout: Withdraw 0.001 GRAM once to test without verification fee.
+                  First-Time Test Payout: Withdraw 0.001 GRAM on your 1st payout (requires 3 unique friends + ad gate).
                 </span>
                 <button
                   type="button"
@@ -461,27 +472,65 @@ export const WalletPage: React.FC<WalletPageProps> = ({
             )}
           </div>
 
-          {/* Wallet Verification Card: 0.05 GRAM Anti-Bot Fee & Unlock Gate */}
-          <WalletVerificationCard
-            userId={userId}
-            isVerified={isAccountVerified}
-            onVerificationSuccess={() => {
-              setIsAccountVerified(true);
-              fetchVerification();
-              fetchWithdrawalStatus();
-              onWithdrawalRequested();
-            }}
-            className="my-3"
-          />
+          {/* Friend Invitation Rule HUD Card (replaces Wallet Verification) */}
+          <div
+            className={`my-3 p-3 rounded-xl border transition-all backdrop-blur-xl ${
+              isFriendGateUnlocked
+                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
+                : 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users size={16} className={isFriendGateUnlocked ? 'text-emerald-400 shrink-0' : 'text-amber-400 shrink-0'} />
+                <span className="text-[11px] font-bold text-white">Friend Invitation Rule</span>
+              </div>
+              <span className={`font-mono text-[9px] px-2 py-0.5 rounded border font-bold ${
+                friendGate?.isFreeForever
+                  ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200'
+                  : isFriendGateUnlocked
+                    ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                    : 'bg-slate-950/70 border-white/15 text-amber-200'
+              }`}>
+                {friendGate?.isFreeForever
+                  ? 'FREE FOREVER'
+                  : friendGate?.stage === 2
+                    ? `2ND PAYOUT • ${friendGate.validFriends}/5`
+                    : `1ST PAYOUT • ${friendGate?.validFriends ?? 0}/3`}
+              </span>
+            </div>
+
+            {!friendGate?.isFreeForever && (
+              <div className="mt-2 w-full h-1.5 rounded-full bg-slate-950/80 overflow-hidden border border-white/10">
+                <div
+                  className={`h-full transition-all duration-300 ${isFriendGateUnlocked ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                  style={{
+                    width: `${Math.min(100, Math.round(((friendGate?.validFriends ?? 0) / Math.max(1, friendGate?.requiredFriends ?? 3)) * 100))}%`,
+                  }}
+                />
+              </div>
+            )}
+
+            <p className="mt-2 text-[10px] font-mono text-slate-300 leading-relaxed">
+              1st withdrawal: 3 friends • 2nd withdrawal: +2 friends (5 total) • 3rd+: Free. Multi-accounts are not accepted.
+            </p>
+
+            {friendGate && friendGate.rejectedMultiAccounts > 0 && (
+              <div className="mt-1.5 text-[10px] font-mono text-red-300 flex items-center gap-1">
+                <AlertCircle size={12} className="shrink-0" />
+                <span>{friendGate.rejectedMultiAccounts} referred account(s) excluded (multi-account / banned / high risk).</span>
+              </div>
+            )}
+          </div>
 
           <button
             type="submit"
-            disabled={submitting || (!isAccountVerified && !isFirstTestSelected)}
+            disabled={submitting || !isFriendGateUnlocked}
             className={`w-full py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center space-x-2 ${
-              !isAccountVerified && isFirstTestSelected
-                ? 'bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/60 text-white cursor-pointer shadow-[0_0_20px_rgba(16,185,129,0.45)]'
-                : !isAccountVerified
-                  ? 'btn-smoked-glass text-slate-400 cursor-not-allowed border border-white/10'
+              !isFriendGateUnlocked
+                ? 'btn-smoked-glass text-slate-400 cursor-not-allowed border border-white/10'
+                : isFirstTestSelected
+                  ? 'bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/60 text-white cursor-pointer shadow-[0_0_20px_rgba(16,185,129,0.45)]'
                   : 'btn-cobalt-glass cursor-pointer text-blue-100 shadow-[0_0_20px_rgba(37,99,235,0.4)]'
             }`}
           >
@@ -490,13 +539,15 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                 <Loader2 size={16} className="animate-spin text-blue-300" />
                 <span>Processing Request...</span>
               </>
-            ) : !isAccountVerified && isFirstTestSelected ? (
-              <span>Test First Withdrawal (0.001 GRAM)</span>
-            ) : !isAccountVerified ? (
+            ) : !isFriendGateUnlocked ? (
               <>
                 <Lock size={15} />
-                <span>Locked • Complete {verifyFeeTon} GRAM Verification</span>
+                <span>
+                  Locked • Invite {friendGate?.remainingFriends ?? 3} More Friend(s) ({friendGate?.validFriends ?? 0}/{friendGate?.requiredFriends ?? 3})
+                </span>
               </>
+            ) : isFirstTestSelected ? (
+              <span>Test First Withdrawal (0.001 GRAM)</span>
             ) : (
               <span>{t.wallet.withdrawNow}</span>
             )}
