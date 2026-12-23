@@ -356,7 +356,7 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({ onBack, onFinished, user
                   <div className="text-[10px] uppercase font-mono text-slate-400">TON Reward</div>
                   <div className="text-sm font-bold text-cyber-cyan font-mono flex items-center justify-center space-x-1.5 mt-0.5">
                     <TonIcon className="w-4 h-4" />
-                    <span>+{rewardClaim.ton} TON</span>
+                    <span>+{rewardClaim.ton} GRAM</span>
                   </div>
                 </div>
               </div>
