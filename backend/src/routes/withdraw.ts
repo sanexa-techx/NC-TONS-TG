@@ -107,7 +107,7 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   }
 
   const referredRes = await client.query(
-    `SELECT DISTINCT u.id::TEXT as id, u.is_banned, u.risk_score, u.primary_device_hash
+    `SELECT DISTINCT u.id::TEXT as id, u.is_banned, u.risk_score, u.primary_device_hash, (EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.user_id = u.id) OR EXISTS (SELECT 1 FROM user_daily_ads uda WHERE uda.user_id = u.id AND (COALESCE(uda.monetag_count, 0) + COALESCE(uda.adsgram_count, 0)) > 0) OR (u.last_seen_at IS NOT NULL AND (COALESCE(u.nc_balance, 0) > 500 OR COALESCE(u.ton_balance, 0) > 0))) AS is_active_friend
      FROM users u
      WHERE u.id != $1
        AND (u.referred_by = $1 OR EXISTS (
@@ -136,9 +136,9 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   const seenHashes = new Set<string>();
   const seenIps = new Set<string>();
   let validFriends = 0;
-  let rejectedMultiAccounts = 0;
+  let rejectedMultiAccounts = 0; let inactiveFriends = 0;
 
-  for (const friend of referredUsers) {
+  for (const friend of referredUsers) { if (!friend.is_active_friend) { inactiveFriends += 1; continue; }
     const friendHashes = new Set<string>();
     const friendIps = new Set<string>();
     if (friend.primary_device_hash) friendHashes.add(String(friend.primary_device_hash));
@@ -179,7 +179,7 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
     priorWithdrawals,
     validFriends,
     totalReferred: referredUsers.length,
-    rejectedMultiAccounts,
+    rejectedMultiAccounts, inactiveFriends,
     requiredFriends,
     remainingFriends: Math.max(0, requiredFriends - validFriends),
     isFreeForever,
@@ -539,9 +539,9 @@ router.post("/request", async (req, res) => {
       });
     }
 
-    // D. Check balance & level restriction
+    await client.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_payout_frozen BOOLEAN DEFAULT FALSE"); // D. Check balance & level restriction
     const userRes = await client.query(
-      `SELECT id, ton_balance, miner_level, username, first_name, is_banned, ban_reason, risk_score, is_verified FROM users WHERE id = $1 FOR UPDATE`,
+      `SELECT id, ton_balance, miner_level, username, first_name, is_banned, ban_reason, risk_score, is_verified, COALESCE(is_payout_frozen, FALSE) AS is_payout_frozen FROM users WHERE id = $1 FOR UPDATE`,
       [userId]
     );
     const user = userRes.rows[0];
@@ -558,7 +558,7 @@ router.post("/request", async (req, res) => {
         reason: user.ban_reason || "Violation of Fair-Play Security Policy",
       });
     }
-    const liveSettings = await getAppSettings();
+    if (user.is_payout_frozen) { await client.query("ROLLBACK"); return res.status(403).json({ error: "Your withdrawal is temporarily under security review. Please contact support." }); } const sharedWalletRes = await client.query("SELECT user_id FROM withdrawals WHERE LOWER(TRIM(ton_address)) = LOWER(TRIM($1)) AND user_id != $2 LIMIT 1", [tonAddress, userId]); if (sharedWalletRes.rows.length > 0) { await pool.query("UPDATE users SET risk_score = LEAST(100, COALESCE(risk_score, 0) + 40) WHERE id = $1", [userId]); await client.query("ROLLBACK"); return res.status(403).json({ error: "This GRAM wallet address is already linked to another account. Multi-accounts are not accepted." }); } const liveSettings = await getAppSettings();
     const friendGate = await getFriendInvitationGate(client, userId);
     const isFirstWithdrawal = friendGate.priorWithdrawals === 0;
     const isFirstTestWithdrawal =

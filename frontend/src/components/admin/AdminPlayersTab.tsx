@@ -1,13 +1,52 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../../services/api.js';
-import { Loader2, RefreshCw, AlertTriangle, Ban } from 'lucide-react';
+import { Loader2, RefreshCw, AlertTriangle, Ban, MessageSquare, Snowflake, Flame, Send, X } from 'lucide-react';
+
+const formatOnlineDuration = (totalSec?: number) => {
+  const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+};
+
+const formatLastOnline = (ts?: string | number | null) => {
+  if (!ts) return 'Never';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return 'Unknown';
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return d.toLocaleDateString();
+};
+
+const DM_TEMPLATES = [
+  {
+    label: 'Payout Sent',
+    text: 'Your GRAM payout has been processed and sent to your connected wallet. Thanks for playing!',
+  },
+  {
+    label: 'Fair-Play Notice',
+    text: 'Fair-play notice: please ensure you only use 1 account per device and network to avoid restrictions.',
+  },
+  {
+    label: 'Review Check',
+    text: 'Your account is currently under a routine security review. Please reply if you have any questions.',
+  },
+];
 
 export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'error'; text: string }) => void }> = ({ onFeedback }) => {
   const [summary, setSummary] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
-  const [filter, setFilter] = useState<'all' | 'red' | 'yellow' | 'green' | 'verified' | 'online'>('all');
+  const [filter, setFilter] = useState<'all' | 'online' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
+  const [dmTarget, setDmTarget] = useState<any | null>(null);
+  const [dmText, setDmText] = useState('');
+  const [sendingDm, setSendingDm] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -23,6 +62,35 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   }, [onFeedback]);
 
   useEffect(() => { load(); }, [load]);
+
+  const sendDm = async () => {
+    if (!dmTarget || !dmText.trim()) return;
+    setSendingDm(true);
+    try {
+      await api.messageAdminPlayer(dmTarget.id, dmText.trim());
+      onFeedback({ type: 'success', text: `Bot DM sent to ${dmTarget.firstName}!` });
+      setDmText('');
+      setDmTarget(null);
+    } catch (err) {
+      onFeedback({ type: 'error', text: (err as Error).message || 'Failed to send DM' });
+    } finally {
+      setSendingDm(false);
+    }
+  };
+
+  const toggleFreeze = async (id: string, name: string, isFrozen: boolean) => {
+    if (!window.confirm(`${isFrozen ? 'Unfreeze' : 'Shadow-freeze'} payouts for ${name} (${id})?`)) return;
+    setActingId(id);
+    try {
+      await api.freezeAdminPlayerPayout(id, !isFrozen);
+      onFeedback({ type: 'success', text: `${name} payouts ${isFrozen ? 'unfrozen' : 'frozen'}!` });
+      load();
+    } catch (err) {
+      onFeedback({ type: 'error', text: (err as Error).message });
+    } finally {
+      setActingId(null);
+    }
+  };
 
   const warn = async (id: string, name: string) => {
     const reason = window.prompt(`Warning message for ${name}:`, 'Multi-account activity detected. Use 1 account per device/network.');
@@ -53,10 +121,35 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
     }
   };
 
+  const banCluster = async (id: string, name: string) => {
+    if (!window.confirm(`Ban entire linked multi-account cluster for ${name} (${id})?`)) return;
+    setActingId(id);
+    try {
+      await api.banAdminPlayerCluster(id, 'Linked multi-account cluster ban');
+      onFeedback({ type: 'success', text: `Linked cluster banned for ${name}!` });
+      load();
+    } catch (err) {
+      onFeedback({ type: 'error', text: (err as Error).message });
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const frozenCount = summary?.frozen ?? players.filter((p) => p.isPayoutFrozen).length;
+
+  const q = search.trim().toLowerCase();
   const visible = players.filter((p) => {
-    if (filter === 'red' || filter === 'yellow' || filter === 'green') return p.flag === filter;
-    if (filter === 'verified') return p.isVerified;
-    if (filter === 'online') return p.isOnline;
+    if (filter === 'red' || filter === 'yellow' || filter === 'green') {
+      if (p.flag !== filter) return false;
+    } else if (filter === 'online') {
+      if (!p.isOnline) return false;
+    } else if (filter === 'frozen') {
+      if (!p.isPayoutFrozen) return false;
+    }
+    if (q) {
+      const hay = `${p.id ?? ''} ${p.firstName ?? ''} ${p.username ?? ''}`.toLowerCase();
+      return hay.includes(q);
+    }
     return true;
   });
 
@@ -67,13 +160,13 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
           <div className="text-[10px] font-mono text-slate-400">TOTAL</div>
           <div className="text-base font-bold font-mono text-white">{summary?.total ?? players.length}</div>
         </div>
-        <div className="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/30 text-center">
-          <div className="text-[10px] font-mono text-emerald-300">VERIFIED</div>
-          <div className="text-base font-bold font-mono text-emerald-400">{summary?.verified ?? 0}</div>
-        </div>
         <div className="bg-blue-950/40 p-2.5 rounded-xl border border-blue-500/30 text-center">
-          <div className="text-[10px] font-mono text-blue-300">ONLINE</div>
+          <div className="text-[10px] font-mono text-blue-300">ONLINE NOW</div>
           <div className="text-base font-bold font-mono text-blue-400">{summary?.online ?? 0}</div>
+        </div>
+        <div className="bg-cyan-950/40 p-2.5 rounded-xl border border-cyan-500/30 text-center">
+          <div className="text-[10px] font-mono text-cyan-300">FROZEN</div>
+          <div className="text-base font-bold font-mono text-cyan-400">{frozenCount}</div>
         </div>
         <div className="bg-red-950/40 p-2.5 rounded-xl border border-red-500/40 text-center">
           <div className="text-[10px] font-mono text-red-300">🔴 RED FLAG</div>
@@ -84,17 +177,33 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
           <div className="text-base font-bold font-mono text-amber-400">{summary?.yellow ?? 0}</div>
         </div>
         <div className="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/40 text-center">
-          <div className="text-[10px] font-mono text-emerald-300">🟢 GREEN</div>
+          <div className="text-[10px] font-mono text-emerald-300">🟢 CLEAN</div>
           <div className="text-base font-bold font-mono text-emerald-400">{summary?.green ?? 0}</div>
         </div>
       </div>
 
+      <input
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search player by ID, name, or @username..."
+        className="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+      />
+
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[10px] font-mono">
         {([
-          ['all', 'All'], ['red', '🔴 Same Device'], ['yellow', '🟡 Same Network'],
-          ['green', '🟢 Clean 1:1'], ['verified', '✓ Verified'], ['online', '● Online'],
+          ['all', 'All'],
+          ['online', '● Online'],
+          ['red', '🔴 Multi-Acct'],
+          ['yellow', '🟡 Same Net'],
+          ['frozen', '❄️ Frozen'],
+          ['green', '🟢 Clean'],
         ] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setFilter(id)} className={`px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap border ${filter === id ? 'bg-blue-600 text-white border-blue-400' : 'bg-slate-900/70 text-slate-400 border-white/10'}`}>
+          <button
+            key={id}
+            onClick={() => setFilter(id)}
+            className={`px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap border ${filter === id ? 'bg-blue-600 text-white border-blue-400' : 'bg-slate-900/70 text-slate-400 border-white/10'}`}
+          >
             {label}
           </button>
         ))}
@@ -102,6 +211,46 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
+
+      {dmTarget && (
+        <div className="p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/40 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-mono font-bold text-indigo-200 flex items-center gap-1.5">
+              <MessageSquare size={13} /> Send Bot DM — {dmTarget.firstName} ({dmTarget.id})
+            </div>
+            <button onClick={() => setDmTarget(null)} className="text-slate-400 hover:text-white">
+              <X size={14} />
+            </button>
+          </div>
+          <div className="flex gap-1.5 flex-wrap">
+            {DM_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                onClick={() => setDmText(tpl.text)}
+                className="px-2 py-1 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-mono text-indigo-200 hover:bg-indigo-500/30"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={dmText}
+            onChange={(e) => setDmText(e.target.value)}
+            rows={3}
+            placeholder="Write a personal message to deliver via Telegram bot..."
+            className="w-full p-2 rounded-lg bg-slate-950/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+          />
+          <button
+            disabled={sendingDm || !dmText.trim()}
+            onClick={sendDm}
+            className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-mono font-bold flex items-center justify-center gap-1.5"
+          >
+            {sendingDm ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+            Send Personal Message via Bot
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="py-10 flex justify-center"><Loader2 size={22} className="animate-spin text-blue-400" /></div>
@@ -113,24 +262,70 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                 <span className={`w-2 h-2 rounded-full ${p.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
                 <span className="text-xs font-bold text-white">{p.firstName} ({p.username})</span>
                 <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold uppercase border ${p.flag === 'red' ? 'bg-red-500/20 text-red-300 border-red-500/40' : p.flag === 'yellow' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'}`}>
-                  {p.flag === 'red' ? `🔴 RED (${p.deviceAccounts} dev)` : p.flag === 'yellow' ? `🟡 YELLOW (${p.ipAccounts} net)` : '🟢 GREEN'}
+                  {p.flag === 'red'
+                    ? `🔴 RED (${p.deviceAccounts} dev${p.sharedWalletAccounts > 0 ? ` / ${p.sharedWalletAccounts} wal` : ''})`
+                    : p.flag === 'yellow'
+                    ? `🟡 YELLOW (${p.ipAccounts} net)`
+                    : '🟢 GREEN'}
                 </span>
                 {p.isVerified && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">✓ Wallet</span>}
+                {p.isPayoutFrozen && <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono font-bold">❄️ FROZEN</span>}
                 {p.isBanned && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
               </div>
+
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-slate-950/60 border border-white/5 rounded-lg px-2.5 py-1.5">
+                <div><span className="text-slate-400">GRAM:</span> <span className="text-blue-300 font-bold">{p.tonBalance ?? 0}</span></div>
+                <div><span className="text-slate-400">MINED NC:</span> <span className="text-emerald-300 font-bold">{p.minedNcBalance ?? 0}</span></div>
+                <div><span className="text-slate-400">FUEL NC:</span> <span className="text-amber-300 font-bold">{p.ncBalance ?? 0}</span></div>
+              </div>
+
               <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
                 <span>ID: {p.id}</span><span>•</span>
-                <span>Joined: {p.joinedAt ? new Date(p.joinedAt).toLocaleDateString() : '-'}</span>
+                <span>{p.isOnline ? '🟢 Online now' : `Last: ${formatLastOnline(p.lastOnline)}`}</span><span>•</span>
+                <span>Time: {formatOnlineDuration(p.onlineSeconds)}</span>
                 {p.warningCount > 0 && <span className="text-amber-400">• ⚠ {p.warningCount}</span>}
               </div>
-              <div className="flex gap-2">
-                <button disabled={actingId === p.id} onClick={() => warn(p.id, p.firstName)} className="flex-1 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1">
+
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  disabled={actingId === p.id}
+                  onClick={() => { setDmTarget(p); setDmText(''); }}
+                  className="py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1"
+                >
+                  <MessageSquare size={12} /> DM
+                </button>
+                <button
+                  disabled={actingId === p.id}
+                  onClick={() => toggleFreeze(p.id, p.firstName, Boolean(p.isPayoutFrozen))}
+                  className={`py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isPayoutFrozen ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-200' : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'}`}
+                >
+                  <Snowflake size={12} /> {p.isPayoutFrozen ? 'Unfrz' : 'Freeze'}
+                </button>
+                <button
+                  disabled={actingId === p.id}
+                  onClick={() => warn(p.id, p.firstName)}
+                  className="py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1"
+                >
                   <AlertTriangle size={12} /> Warn
                 </button>
-                <button disabled={actingId === p.id} onClick={() => toggleBan(p.id, p.firstName, Boolean(p.isBanned))} className={`flex-1 py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isBanned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-red-500/15 border-red-500/40 text-red-300'}`}>
+                <button
+                  disabled={actingId === p.id}
+                  onClick={() => toggleBan(p.id, p.firstName, Boolean(p.isBanned))}
+                  className={`py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isBanned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-red-500/15 border-red-500/40 text-red-300'}`}
+                >
                   <Ban size={12} /> {p.isBanned ? 'Unban' : 'Ban'}
                 </button>
               </div>
+
+              {(p.deviceAccounts > 1 || p.sharedWalletAccounts > 0) && !p.isBanned && (
+                <button
+                  disabled={actingId === p.id}
+                  onClick={() => banCluster(p.id, p.firstName)}
+                  className="w-full py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 border border-red-400/50 text-white text-[11px] font-mono font-bold flex items-center justify-center gap-1.5"
+                >
+                  <Flame size={12} /> Ban Entire Linked Multi-Account Cluster
+                </button>
+              )}
             </div>
           ))}
         </div>

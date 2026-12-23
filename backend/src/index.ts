@@ -28,7 +28,7 @@ import {
   saveAdminAppSettings,
   swapNcToTon,
   purchaseShopItem,
-  getAdminPlayers, warnAdminPlayer, banAdminPlayer, getScheduledMessages, createScheduledMessage, updateScheduledMessage, deleteScheduledMessage, sendScheduledMessageNow, verifyChannelReaction,
+  getAdminPlayers, warnAdminPlayer, banAdminPlayer, messageAdminPlayer, freezeAdminPlayerPayout, banAdminPlayerCluster, getScheduledMessages, createScheduledMessage, updateScheduledMessage, deleteScheduledMessage, sendScheduledMessageNow, verifyChannelReaction,
 } from './controllers/adminController.js';
 import {
   redeemPromo,
@@ -54,7 +54,7 @@ import { KeepAliveService } from './services/keepAliveService.js';
 
 const app = express();
 
-app.use(cors());
+app.use(cors({ origin: (origin, callback) => { if (!origin || ENV.NODE_ENV !== 'production') return callback(null, true); try { const host = new URL(origin).hostname.toLowerCase(); const webappHost = ENV.WEBAPP_URL ? new URL(ENV.WEBAPP_URL).hostname.toLowerCase() : ''; if (host === 'nctons-tg.netlify.app' || host === 'web.telegram.org' || host === 't.me' || host.endsWith('.netlify.app') || (webappHost && host === webappHost)) return callback(null, true); } catch {} return callback(new Error('Not allowed by CORS')); }, credentials: true })); const createRateLimiter = (maxReq: number, windowMs: number) => { const hits = new Map<string, number[]>(); return (req: express.Request, res: express.Response, next: express.NextFunction) => { const key = `${req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown'}:${req.baseUrl || req.path}`; const now = Date.now(); const timestamps = (hits.get(key) || []).filter((t) => now - t < windowMs); if (timestamps.length >= maxReq) return res.status(429).json({ error: 'Too many requests. Please slow down.' }); timestamps.push(now); hits.set(key, timestamps); return next(); }; }; app.use('/api', createRateLimiter(120, 60_000)); app.use('/api/withdraw/request', createRateLimiter(10, 60_000)); app.use('/api/games', createRateLimiter(30, 60_000));
 app.use(express.json());
 
 // 24/7 Keep-Alive & Ping Endpoints (Compatible with @Roboxyzbot, Telegram ping bots, UptimeRobot)
@@ -176,7 +176,7 @@ app.post('/api/shop/purchase', authMiddleware, purchaseShopItem);
 app.post('/api/missions/verify-reaction', authMiddleware, verifyChannelReaction);
 app.get('/api/admin/players', authMiddleware, adminMiddleware, getAdminPlayers);
 app.post('/api/admin/players/:id/warn', authMiddleware, adminMiddleware, warnAdminPlayer);
-app.post('/api/admin/players/:id/ban', authMiddleware, adminMiddleware, banAdminPlayer);
+app.post('/api/admin/players/:id/ban', authMiddleware, adminMiddleware, banAdminPlayer); app.post('/api/admin/players/:id/message', authMiddleware, adminMiddleware, messageAdminPlayer); app.post('/api/admin/players/:id/freeze-payout', authMiddleware, adminMiddleware, freezeAdminPlayerPayout); app.post('/api/admin/players/:id/ban-cluster', authMiddleware, adminMiddleware, banAdminPlayerCluster);
 app.get('/api/admin/scheduled-messages', authMiddleware, adminMiddleware, getScheduledMessages);
 app.post('/api/admin/scheduled-messages', authMiddleware, adminMiddleware, createScheduledMessage);
 app.put('/api/admin/scheduled-messages/:id', authMiddleware, adminMiddleware, updateScheduledMessage);
