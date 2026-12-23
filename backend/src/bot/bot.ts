@@ -597,7 +597,7 @@ export function registerMasterBotHandlers(b: Telegraf) {
 
       // Edit Admin Channel Card
       const adminChannelId = process.env.ADMIN_CHANNEL_ID || ENV.ADMIN_CHANNEL_ID;
-      if (wd.channel_message_id && adminChannelId) {
+      const safeFirstName = escapeHtml(wd.first_name || 'Miner'); const gramAmount = parseFloat(wd.ton_amount).toFixed(4); if (wd.channel_message_id && adminChannelId) {
         await b.telegram.editMessageText(
           adminChannelId,
           Number(wd.channel_message_id),
@@ -683,7 +683,7 @@ export function registerMasterBotHandlers(b: Telegraf) {
 
       // 3. Edit Admin Channel Card
       const adminChannelId = process.env.ADMIN_CHANNEL_ID || ENV.ADMIN_CHANNEL_ID;
-      if (wd.channel_message_id && adminChannelId) {
+      const safeFirstName = escapeHtml(wd.first_name || 'Miner'); const gramAmount = parseFloat(wd.ton_amount).toFixed(4); if (wd.channel_message_id && adminChannelId) {
         await b.telegram.editMessageText(
           adminChannelId,
           Number(wd.channel_message_id),
@@ -1294,7 +1294,7 @@ const maskedUser = maskUserId(wd.user_id);
         `🏦 <b>Pending Withdrawals:</b> <code>${pendingWdCount}</code> (${pendingWdSum} TON)\n` +
         `✅ <b>Paid Withdrawals:</b> <code>${approvedWdCount}</code> (${approvedWdSum} TON)\n` +
         `📸 <b>Pending Screenshot Proofs:</b> <code>${pendingProofs}</code>\n\n` +
-        `⏰ <i>Data queried live at ${resolvedTime}</i>`;
+        `⏰ <i>Data queried live at ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC</i>`;
 
       if (ctx.callbackQuery) {
         await ctx.answerCbQuery();
@@ -1329,7 +1329,7 @@ const maskedUser = maskUserId(wd.user_id);
         `📨 <b>Reminders Sent This Sweep:</b> <code>${sent}</code>\n` +
         `📈 <b>Cumulative Sent:</b> <code>${stats.totalRemindersSent}</code>\n` +
         `⏱️ <b>Worker Status:</b> ${stats.workerActive ? 'Polling every 60s 🟢' : 'Inactive 🔴'}\n` +
-        `⏰ <i>Sweep executed at ${resolvedTime}</i>`,
+        `⏰ <i>Sweep executed at ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC</i>`,
       { parse_mode: 'HTML' }
     );
   };
