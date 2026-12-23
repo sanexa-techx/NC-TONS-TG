@@ -597,15 +597,15 @@ export function registerMasterBotHandlers(b: Telegraf) {
 
       // Edit Admin Channel Card
       const adminChannelId = process.env.ADMIN_CHANNEL_ID || ENV.ADMIN_CHANNEL_ID;
-      if (wd.channel_message_id && adminChannelId) {
+      const safeFirstName = escapeHtml(wd.first_name || 'Miner'); const gramAmount = parseFloat(wd.ton_amount).toFixed(4); if (wd.channel_message_id && adminChannelId) {
         await b.telegram.editMessageText(
           adminChannelId,
           Number(wd.channel_message_id),
           undefined,
           `❌ <b>WITHDRAWAL REJECTED & REFUNDED</b>\n\n` +
           `🆔 <b>User ID:</b> <code>${wd.user_id}</code>\n` +
-          `👤 <b>User:</b> ${wd.first_name} ${wd.username ? `(@${wd.username})` : ""}\n` +
-          `💰 <b>Amount:</b> <b>${parseFloat(wd.ton_amount).toFixed(4)} TON</b> (Refunded)\n` +
+          `👤 <b>User:</b> ${safeFirstName} ${wd.username ? `(@${escapeHtml(wd.username)})` : ""}\n` +
+          `💰 <b>Amount:</b> <b>${gramAmount} $GRAM</b> (Refunded)\n` +
           `👮 <b>Reviewed By:</b> ${adminName}\n\n` +
           `⚠️ <b>Official Reason Sent to User:</b>\n<i>"${reason}"</i>`,
           { parse_mode: "HTML" }
@@ -616,9 +616,9 @@ export function registerMasterBotHandlers(b: Telegraf) {
       await b.telegram.sendMessage(
         wd.user_id,
         `⚠️ <b>Withdrawal Request Rejected</b>\n\n` +
-        `Your withdrawal request of <b>${parseFloat(wd.ton_amount).toFixed(4)} TON</b> has been declined by an administrator.\n\n` +
+        `Your withdrawal request of <b>${gramAmount} $GRAM</b> has been declined by an administrator.\n\n` +
         `🔍 <b>Reason:</b>\n<i>${reason}</i>\n\n` +
-        `🔄 <b>Your balance of ${parseFloat(wd.ton_amount).toFixed(4)} TON has been refunded to your in-game wallet.</b>`,
+        `🔄 <b>Your balance of ${gramAmount} $GRAM has been refunded to your in-game wallet.</b>`,
         { parse_mode: "HTML" }
       ).catch(() => {});
 
@@ -683,15 +683,15 @@ export function registerMasterBotHandlers(b: Telegraf) {
 
       // 3. Edit Admin Channel Card
       const adminChannelId = process.env.ADMIN_CHANNEL_ID || ENV.ADMIN_CHANNEL_ID;
-      if (wd.channel_message_id && adminChannelId) {
+      const safeFirstName = escapeHtml(wd.first_name || 'Miner'); const gramAmount = parseFloat(wd.ton_amount).toFixed(4); if (wd.channel_message_id && adminChannelId) {
         await b.telegram.editMessageText(
           adminChannelId,
           Number(wd.channel_message_id),
           undefined,
           `🚫 <b>USER PERMANENTLY BANNED & CONFISCATED</b>\n\n` +
           `🆔 <b>User ID:</b> <code>${wd.user_id}</code>\n` +
-          `👤 <b>User:</b> ${wd.first_name} ${wd.username ? `(@${wd.username})` : ""}\n` +
-          `💰 <b>Confiscated Amount:</b> <b>${parseFloat(wd.ton_amount).toFixed(4)} TON</b>\n` +
+          `👤 <b>User:</b> ${safeFirstName} ${wd.username ? `(@${escapeHtml(wd.username)})` : ""}\n` +
+          `💰 <b>Confiscated Amount:</b> <b>${gramAmount} $GRAM</b>\n` +
           `📱 <b>Device Hash:</b> <code>${(wd.primary_device_hash || "N/A").slice(0, 16)}...</code>\n` +
           `👮 <b>Banned By:</b> ${adminName}\n\n` +
           `🚨 <b>Ban Reason Sent:</b>\n<i>"${reason}"</i>`,
@@ -754,19 +754,25 @@ export function registerMasterBotHandlers(b: Telegraf) {
         [ctx.from.id, adminName, withdrawalId]
       );
 
+      const gramAmount = parseFloat(wd.ton_amount).toFixed(4);
+      const resolvedTime = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+const safeFirstName = escapeHtml(wd.first_name || 'Miner');
+      const maskedAddr = maskAddress(wd.ton_address || '');
+const maskedUser = maskUserId(wd.user_id);
+
       const adminChannelId = process.env.ADMIN_CHANNEL_ID || ENV.ADMIN_CHANNEL_ID;
       if (wd.channel_message_id && adminChannelId) {
         await b.telegram.editMessageText(
           adminChannelId,
           Number(wd.channel_message_id),
           undefined,
-          `✅ <b>WITHDRAWAL APPROVED & PAID</b>\n\n` +
+          `✅ <b>WITHDRAWAL APPROVED &amp; PAID</b>\n\n` +
           `🆔 <b>User ID:</b> <code>${wd.user_id}</code>\n` +
-          `👤 <b>User:</b> ${wd.first_name} ${wd.username ? `(@${wd.username})` : ""}\n` +
-          `💰 <b>Amount:</b> <b>${parseFloat(wd.ton_amount).toFixed(4)} TON</b>\n` +
+          `👤 <b>User:</b> ${safeFirstName} ${wd.username ? `(@${escapeHtml(wd.username)})` : ""}\n` +
+          `💰 <b>Amount:</b> <b>${gramAmount} $GRAM</b>\n` +
           `🏦 <b>Wallet:</b> <code>${wd.ton_address}</code>\n` +
-          `👮 <b>Approved By:</b> ${adminName}\n` +
-          `🕒 <b>Time:</b> <code>${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC</code>`,
+          `👮 <b>Approved By:</b> ${escapeHtml(adminName)}\n` +
+          `🕒 <b>Time:</b> <code>${resolvedTime}</code>`,
           { parse_mode: "HTML" }
         ).catch(() => {});
       }
@@ -775,24 +781,34 @@ export function registerMasterBotHandlers(b: Telegraf) {
       await b.telegram.sendMessage(
         wd.user_id,
         `💎 <b>Withdrawal Approved!</b>\n\n` +
-        `Your payout of <b>${parseFloat(wd.ton_amount).toFixed(4)} TON</b> has been approved and sent to your wallet:\n` +
+        `Your payout of <b>${gramAmount} $GRAM</b> has been approved and sent to your wallet:\n` +
         `<code>${wd.ton_address}</code>\n\n` +
-        `Thank you for mining with NC TONs! 🚀`,
+        `Thank you for mining with $GRAM! 🚀`,
         { parse_mode: "HTML" }
       ).catch(() => {});
 
-      // Broadcast proof to public channel if configured
-      const publicChannelId = process.env.PUBLIC_PAYOUT_CHANNEL_ID || ENV.PUBLIC_PAYOUT_CHANNEL_ID;
+     // Broadcast proof to public payout channel with Open Mine button
+      const publicChannelId = await resolveWithdrawalTargetChatId();
       if (publicChannelId) {
+        const botUsername = (ctx.botInfo?.username || b.botInfo?.username || (await getOrFetchBotUsername()) || 'nctongrambot').trim();
+        const openMineUrl = `https://t.me/${botUsername}?startapp=mine`;
         await b.telegram.sendMessage(
           publicChannelId,
-          `💸 <b>NEW PAYOUT DISPATCHED</b>\n\n` +
-          `👤 <b>Miner:</b> ${wd.first_name}\n` +
-          `💰 <b>Amount:</b> <b>${parseFloat(wd.ton_amount).toFixed(4)} TON</b>\n` +
-          `🏦 <b>Destination:</b> <code>${wd.ton_address.slice(0, 6)}...${wd.ton_address.slice(-4)}</code>\n` +
-          `⚡ <b>Status:</b> Completed ✅`,
-          { parse_mode: "HTML" }
-        ).catch(() => {});
+          `💎 <b>NEW $GRAM PAYOUT SENT!</b>\n\n` +
+          `💰 <b>Amount:</b> <b>${gramAmount} $GRAM</b>\n` +
+          `👤 <b>Miner:</b> <code>${maskedUser}</code> (${safeFirstName})\n` +
+          `🏦 <b>Wallet:</b> <code>${maskedAddr}</code>\n` +
+          `🆔 <b>Payout ID:</b> <code>#${withdrawalId}</code>\n` +
+          `🕒 <b>Time:</b> <code>${resolvedTime}</code>\n` +
+          `✅ <b>Status:</b> Confirmed &amp; Paid\n\n` +
+          `⚡ <i>Mine &amp; earn real $GRAM directly inside Telegram!</i>`,
+          {
+            parse_mode: "HTML",
+            reply_markup: {
+              inline_keyboard: [[{ text: '⛏️ Open Mine', url: openMineUrl }]],
+            },
+          }
+        ).catch((err) => console.error('❌ [wd_approve] Public payout post failed:', err));
       }
 
       await client.query("COMMIT");
@@ -1457,7 +1473,7 @@ export function registerMasterBotHandlers(b: Telegraf) {
           `✅ <b>WITHDRAWAL APPROVED & PAID</b>\n\n` +
           `🆔 <b>User ID:</b> <code>${wd.user_id}</code>\n` +
           `👤 <b>User:</b> ${safeFirstName} ${safeUsername}\n` +
-          `💰 <b>Amount:</b> <b>${tonAmount} TON</b>\n` +
+          `💰 <b>Amount:</b> <b>${tonAmount} $GRAM</b>\n` +
           `🏦 <b>Wallet:</b> <code>${walletAddress}</code>\n` +
           `🕒 <b>Time:</b> <code>${resolvedTime}</code>\n` +
           `👮 <b>Approved By:</b> ${safeAdminName}`;
@@ -1466,7 +1482,7 @@ export function registerMasterBotHandlers(b: Telegraf) {
           `✅ WITHDRAWAL APPROVED & PAID\n\n` +
           `User ID: ${wd.user_id}\n` +
           `User: ${wd.first_name} ${wd.username ? `(@${wd.username})` : ''}\n` +
-          `Amount: ${tonAmount} TON\n` +
+          `Amount: ${tonAmount} $GRAM\n` +
           `Wallet: ${walletAddress}\n` +
           `Time: ${resolvedTime}\n` +
           `Approved By: ${adminName}`;
@@ -1480,17 +1496,17 @@ export function registerMasterBotHandlers(b: Telegraf) {
         // 2. Private Message (DM to User)
         const userDmHtml =
           `🎉 <b>Withdrawal Processed!</b>\n\n` +
-          `Your withdrawal request #${withdrawalId} of <b>${tonAmount} TON</b> has been approved and paid.\n\n` +
+          `Your withdrawal request #${withdrawalId} of <b>${tonAmount} $GRAM</b> has been approved and paid.\n\n` +
           `🏦 <b>Wallet:</b> <code>${walletAddress}</code>\n` +
           `🕒 <b>Time:</b> <code>${resolvedTime}</code>\n\n` +
-          `⚡ <i>Check your wallet balance. Thanks for mining with NC TONs!</i>`;
+          `⚡ <i>Check your wallet balance. Thanks for mining with $GRAM!</i>`;
 
         const userDmPlain =
           `🎉 Withdrawal Processed!\n\n` +
-          `Your withdrawal request #${withdrawalId} of ${tonAmount} TON has been approved and paid.\n\n` +
+          `Your withdrawal request #${withdrawalId} of ${tonAmount} $GRAM has been approved and paid.\n\n` +
           `Wallet: ${walletAddress}\n` +
           `Time: ${resolvedTime}\n\n` +
-          `Check your wallet balance. Thanks for mining with NC TONs!`;
+          `Check your wallet balance. Thanks for mining with $GRAM!`;
 
         const dmResult = await sendSafeTelegramMessage(
           ctx.telegram,
@@ -1511,36 +1527,32 @@ export function registerMasterBotHandlers(b: Telegraf) {
         const targetGroupId = await resolveWithdrawalTargetChatId();
 
         if (targetGroupId) {
-          const botUsername = ctx.botInfo?.username || b.botInfo?.username || (await getOrFetchBotUsername());
-
+          const botUsername = (ctx.botInfo?.username || b.botInfo?.username || (await getOrFetchBotUsername()) || 'nctongrambot').trim();
+          const openMineUrl = `https://t.me/${botUsername}?startapp=mine`;
+          
           const groupHtml =
-            `💎 <b>NEW WITHDRAWAL SENT!</b>\n\n` +
-            `💰 <b>Amount:</b> <b>${tonAmount} TON</b>\n` +
+            `💎 <b>NEW $GRAM PAYOUT SENT!</b>\n\n` +
+            `💰 <b>Amount:</b> <b>${tonAmount} $GRAM</b>\n` +
             `👤 <b>Miner:</b> <code>${maskedUser}</code> (${safeFirstName})\n` +
             `🏦 <b>Wallet:</b> <code>${maskedAddr}</code>\n` +
+            `🆔 <b>Payout ID:</b> <code>#${withdrawalId}</code>\n` +
             `🕒 <b>Time:</b> <code>${resolvedTime}</code>\n` +
             `✅ <b>Status:</b> Confirmed & Paid\n\n` +
-            (botUsername ? `🚀 <i>Mine real TON with @${botUsername}!</i>` : `🚀 <i>Mine real TON with NC TONs!</i>`);
+            `⚡ <i>Mine &amp; earn real $GRAM directly inside Telegram!</i>`;
 
           const groupPlain =
-            `💎 NEW WITHDRAWAL SENT!\n\n` +
-            `Amount: ${tonAmount} TON\n` +
+            `💎 NEW $GRAM PAYOUT SENT!\n\n` +
+            `Amount: ${tonAmount} $GRAM\n` +
             `Miner: ${maskedUser} (${wd.first_name || 'Miner'})\n` +
             `Wallet: ${maskedAddr}\n` +
+            `Payout ID: #${withdrawalId}\n` +
             `Time: ${resolvedTime}\n` +
             `Status: Confirmed & Paid\n\n` +
-            (botUsername ? `Mine real TON with @${botUsername}!` : `Mine real TON with NC TONs!`);
+            `Mine & earn real $GRAM directly inside Telegram!`;
 
           // Safe inline buttons: only include valid URLs
-          const buttons: any[] = [];
-          if (botUsername && botUsername.trim().length > 0) {
-            buttons.push({ text: '⛏️ Start Mining TON', url: `https://t.me/${botUsername.trim()}` });
-          } else if (WEBAPP_URL && WEBAPP_URL.startsWith('http')) {
-            buttons.push({ text: '⛏️ Launch NC TONs', url: WEBAPP_URL });
-          }
-          if (walletAddress && walletAddress.length > 10) {
-            buttons.push({ text: '🔍 View on Tonviewer', url: `https://tonviewer.com/${walletAddress}` });
-          }
+          const buttons: any[] = [{ text: '⛏️ Open Mine', url: openMineUrl }];
+     
 
           const groupOptions = buttons.length > 0 ? {
             reply_markup: {
@@ -1738,7 +1750,7 @@ export function registerMasterBotHandlers(b: Telegraf) {
               `🎯 <b>Task:</b> ${sub.title}\n` +
               `💰 <b>Credited:</b> +${sub.nc_reward} NC | +${parseFloat(sub.ton_reward).toFixed(6)} TON\n` +
               `🕒 <b>Time:</b> <code>${resolvedTime}</code>\n` +
-              `👮 <b>Approved By:</b> ${adminName}`,
+              `👮 <b>Approved By:</b> ${escapeHtml(adminName)}`,
             { parse_mode: 'HTML' }
           )
           .catch(() => {});
