@@ -1,8 +1,8 @@
 // src/services/adService.ts
 // Singleton Ad Engine:
-// - Interstitial Ads: Mini Empire Ads (MiniAds) ONLY (Auto Ads initialized once on load + natural-break interstitials; NO Monetag, NO GigaPub, NO custom auto-interstitial timers)
+// - Interstitial Ads: Mini Empire Ads (MiniAds) ONLY (Auto Ads initialized once on load + non-blocking natural-break interstitials; NO Monetag, NO GigaPub, NO custom auto-interstitial timers)
 // - Rewarded & Mission Ads: Monetag + Mini Empire Ads (MiniAds) ONLY (GigaPub removed)
-// - One ad at a time (strict mutex lock), never in a loop, reward MiniAds ONLY when r.done === true
+// - One ad at a time (strict mutex lock with auto-notify on unlock), never in a loop, reward MiniAds ONLY when r.done === true
 
 export type AdProvider = "monetag" | "miniads";
 export type AdType = "interstitial" | "rewarded";
@@ -58,7 +58,7 @@ declare global {
 const MINI_ADS_BLOCK_ID = "mb-33665a33b4";
 const MINI_ADS_BOT_ID = "9231928826";
 const MONETAG_ZONE_ID = "11886350";
-const MUTEX_COOLDOWN_MS = 3000;
+const MUTEX_COOLDOWN_MS = 1500;
 
 let miniAdsSingleton: MiniAdsController | null = null;
 
@@ -86,12 +86,29 @@ if (typeof window !== "undefined") {
   getMiniAdsController();
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 class AdService {
   private isAdmin: boolean = false;
   private isPlayingGame: boolean = false;
   private interstitialQueued: boolean = false;
   private isAdPlaying: boolean = false;
   private adLockUntil: number = 0;
+  private lockNotifyTimeoutId: any = null;
   private comboStep: 1 | 2 | 3 = 1;
   private comboCompletions: number = 0;
   private isInitialized: boolean = false;
@@ -150,6 +167,10 @@ class AdService {
   }
 
   private acquireLock() {
+    if (this.lockNotifyTimeoutId) {
+      clearTimeout(this.lockNotifyTimeoutId);
+      this.lockNotifyTimeoutId = null;
+    }
     this.isAdPlaying = true;
     this.notify();
   }
@@ -158,6 +179,14 @@ class AdService {
     this.adLockUntil = Date.now() + MUTEX_COOLDOWN_MS;
     this.isAdPlaying = false;
     this.notify();
+
+    if (this.lockNotifyTimeoutId) {
+      clearTimeout(this.lockNotifyTimeoutId);
+    }
+    this.lockNotifyTimeoutId = setTimeout(() => {
+      this.lockNotifyTimeoutId = null;
+      this.notify();
+    }, MUTEX_COOLDOWN_MS + 50);
   }
 
   private tick() {
@@ -246,21 +275,29 @@ class AdService {
 
         if (typeof fn === "function") {
           try {
-            await fn({ ymid: this.currentUserId || "miner" });
+            await withTimeout(
+              Promise.resolve(fn({ ymid: this.currentUserId || "miner" })),
+              20000,
+              "Monetag ad"
+            );
             result = true;
           } catch (e) {
+            console.warn("[AdService] Monetag primary call failed, trying pop:", e);
             try {
-              await fn("pop");
+              await withTimeout(Promise.resolve(fn("pop")), 15000, "Monetag pop");
               result = true;
-            } catch {
+            } catch (popErr) {
+              console.warn("[AdService] Monetag pop failed, showing Monetag modal:", popErr);
               result = await this.showModalFallback(rewardText);
             }
           }
         }
       } else {
+        console.log("[AdService] Monetag SDK not loaded, showing Monetag modal...");
         result = await this.showModalFallback(rewardText);
       }
-    } catch {
+    } catch (err) {
+      console.warn("[AdService] Monetag unexpected error:", err);
       result = await this.showModalFallback(rewardText);
     } finally {
       this.releaseLock();
@@ -270,11 +307,11 @@ class AdService {
   }
 
   public async showMiniAdsRewarded(): Promise<MiniAdsResult> {
-    if (!this.canPlayAd()) {
+    if (this.isAdPlaying) {
       return {
         done: false,
         state: "busy",
-        message: "An ad is already playing or cooling down. Please wait.",
+        message: "An ad is already playing. Please wait.",
       };
     }
 
@@ -284,7 +321,7 @@ class AdService {
         done: false,
         state: "error",
         description: "MiniAds SDK not loaded",
-        message: "Mini Empire Ads is not ready. Open inside Telegram (@DEIMmining_bot) and try again.",
+        message: "Mini Empire Ads SDK did not load. Open inside Telegram (@DEIMmining_bot) and try again.",
       };
     }
 
@@ -303,20 +340,25 @@ class AdService {
       const description = r?.description;
       const message =
         state === "no_fill"
-          ? "No ad available right now, try again later."
+          ? "No Mini Empire ad available right now, try again later."
           : state === "busy"
           ? "Another ad is currently playing. Please wait."
-          : description || "Ad was not completed. Please watch the full ad to earn the reward.";
+          : description
+          ? `Mini Empire Ads (${state}): ${description}`
+          : "Ad was not completed. Please watch the full ad to earn the reward.";
       return { done: false, state, description, message };
     } catch (err: any) {
       const state = err?.state || "error";
       const description = err?.description || err?.message;
       const message =
         state === "no_fill"
-          ? "No ad available right now, try again later."
+          ? "No Mini Empire ad available right now, try again later."
           : state === "busy"
           ? "Another ad is currently playing. Please wait."
-          : description || "Could not show Mini Empire ad. Try again later.";
+          : description
+          ? `Mini Empire Ads (${state}): ${description}`
+          : "Could not show Mini Empire ad. Try again later.";
+      console.warn("[AdService] MiniAds rewarded rejected:", { state, description });
       return { done: false, state, description, message };
     } finally {
       this.releaseLock();
@@ -324,22 +366,14 @@ class AdService {
   }
 
   public async showMiniAdsInterstitial(reason: string = "natural_break"): Promise<boolean> {
-    if (this.isAdmin || this.isPlayingGame) return false;
-    if (!this.canPlayAd()) return false;
+    if (this.isAdmin || this.isPlayingGame || this.isAdPlaying) return false;
 
     const ad = getMiniAdsController();
     if (!ad) return false;
 
-    this.acquireLock();
-    try {
-      console.log(`[AdService] Showing MiniAds interstitial (${reason})...`);
-      await ad.show({ type: "interstitial" }).catch(() => {});
-      return true;
-    } catch {
-      return false;
-    } finally {
-      this.releaseLock();
-    }
+    console.log(`[AdService] Triggering MiniAds interstitial (${reason})...`);
+    ad.show({ type: "interstitial" }).catch(() => {});
+    return true;
   }
 
   public async showAd(
