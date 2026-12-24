@@ -26,26 +26,19 @@ export const AdOverlayModal: React.FC = () => {
       accent: "text-emerald-400",
       progressBg: "bg-emerald-500",
     },
-    GIGAPUB: {
+    MINIADS: {
       badgeBg: "bg-blue-500/20 border-blue-400/50 text-blue-300",
       glow: "from-blue-500/20 to-indigo-500/10",
       glowRing: "border-blue-400/60 shadow-[0_0_30px_rgba(37,99,235,0.35)]",
       accent: "text-blue-400",
       progressBg: "bg-blue-500",
     },
-    ADSGRAM: {
-      badgeBg: "bg-purple-500/20 border-purple-400/50 text-purple-300",
-      glow: "from-purple-500/20 to-pink-500/10",
-      glowRing: "border-purple-400/60 shadow-[0_0_30px_rgba(168,85,247,0.35)]",
-      accent: "text-purple-400",
-      progressBg: "bg-purple-500",
-    },
   }[modal.provider] || {
-    badgeBg: "bg-blue-500/20 border-blue-400/50 text-blue-300",
-    glow: "from-blue-500/20 to-indigo-500/10",
-    glowRing: "border-blue-400/60 shadow-[0_0_30px_rgba(37,99,235,0.35)]",
-    accent: "text-blue-400",
-    progressBg: "bg-blue-500",
+    badgeBg: "bg-emerald-500/20 border-emerald-400/50 text-emerald-300",
+    glow: "from-emerald-500/20 to-teal-500/10",
+    glowRing: "border-emerald-400/60 shadow-[0_0_30px_rgba(16,185,129,0.35)]",
+    accent: "text-emerald-400",
+    progressBg: "bg-emerald-500",
   };
 
   const handleClaimNow = () => {
@@ -113,7 +106,7 @@ export const AdOverlayModal: React.FC = () => {
 
         <p className="text-xs text-slate-400 mt-1 max-w-[280px] leading-relaxed">
           {secondsLeft > 0
-            ? "Stay on this screen for 5 seconds to authenticate your view and claim your NC + TON reward."
+            ? "Stay on this screen for 5 seconds to authenticate your view and claim your NC + GRAM reward."
             : "Verification completed successfully! Click Claim to deposit your crypto."}
         </p>
 
@@ -126,7 +119,7 @@ export const AdOverlayModal: React.FC = () => {
           <span className="text-slate-600">|</span>
           <div className="flex items-center space-x-1.5 text-blue-300 font-bold">
             <TonIcon className="w-3.5 h-3.5" />
-            <span>+0.000010 TON</span>
+            <span>+0.000010 GRAM</span>
           </div>
         </div>
 

@@ -261,7 +261,7 @@ export function UIShowcase() {
         showToast(
           'interstitial',
           `60s Interstitial Ad [${res.provider}]`,
-          `Sequence: ${res.provider}. Next auto ad in 60s (${res.provider === 'MONETAG' ? 'GIGAPUB' : 'MONETAG'}).`
+          `Shown via ${res.provider} (Mini Empire Ads).`
         );
       }
     }, 1000);
@@ -286,7 +286,7 @@ export function UIShowcase() {
         showToast(
           'interstitial',
           `Interstitial Ad [${res.provider}]`,
-          `Shown via ${actionSource}. Next rotation will show ${res.provider === 'MONETAG' ? 'GIGAPUB' : 'MONETAG'} in 60s.`
+          `Shown via ${res.provider} (Mini Empire Ads).`
         );
       } else if (!force) {
         showToast('info', 'Interstitial Status', `${actionSource}. (${res.reason})`);
@@ -964,12 +964,12 @@ export function UIShowcase() {
             <div className="flex items-center justify-between text-xs py-1 border-t border-white/5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-blue-400 shrink-0 shadow-[0_0_6px_#3B82F6]" />
-                <span className="font-bold text-white text-[11px] truncate">GIGAPUB</span>
+                <span className="font-bold text-white text-[11px] truncate">MINI EMPIRE</span>
                 <span className="text-[9px] text-slate-400 font-mono shrink-0">(94.1%)</span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="font-mono text-[10px] text-slate-400">
-                  {adStats.counts.gigapub}/{adStats.dailyCaps.gigapub}
+                  {adStats.counts.miniads}/{adStats.dailyCaps.miniads}
                 </span>
                 <button
                   onClick={handleWatchRewardedAd}
@@ -1035,7 +1035,7 @@ export function UIShowcase() {
                   60s Interstitial Waterfall
                 </h4>
                 <p className="text-[10px] text-slate-400">
-                  Monetag ⇄ Gigapub (Alternates every 60s)
+                  Mini Empire Ads (Auto Ads + Natural Breaks)
                 </p>
               </div>
             </div>
@@ -1052,7 +1052,7 @@ export function UIShowcase() {
 
           <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[10px]">
             <span className="text-slate-300">
-              Next In Rotation: <strong className="text-blue-300 font-mono">{(typeof localStorage !== 'undefined' && localStorage.getItem('nc_last_tab_ad_provider') === 'monetag') ? 'GIGAPUB' : 'MONETAG'}</strong>
+              Next In Rotation: <strong className="text-blue-300 font-mono">MINI EMPIRE ADS (AUTO)</strong>
             </span>
             <button
               onClick={() => handleTriggerInterstitial('Manual Test', true)}

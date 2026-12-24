@@ -32,7 +32,7 @@ export default function WithdrawalLimitsCard({ userId, onLimitUnlocked }: Withdr
     setAdLoading(true);
 
     try {
-      // Execute multi-network waterfall (Monetag -> Gigapub -> Adsgram)
+      // Execute multi-network waterfall (Monetag & Mini Empire Ads)
       const adResult = await showSmartRewardedAd(true);
       if (!adResult.success) {
         alert(adResult.reason || "Ad playback unavailable. Please try again.");
@@ -155,7 +155,7 @@ export default function WithdrawalLimitsCard({ userId, onLimitUnlocked }: Withdr
           </div>
 
           <p className="text-[10.5px] text-red-200/90 font-sans">
-            Streamed through our <strong>Monetag → Gigapub → Adsgram</strong> rewarded waterfall with 30s CPM protection.
+            Streamed through our <strong>Monetag & Mini Empire Ads</strong> rewarded waterfall with 30s CPM protection.
           </p>
 
           <button

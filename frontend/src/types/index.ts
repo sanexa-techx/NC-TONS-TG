@@ -217,7 +217,7 @@ export interface AdNetworkStats {
 export interface DailyAdStatusResponse {
   adsgram: AdNetworkStats;
   monetag: AdNetworkStats;
-  gigapub?: AdNetworkStats;
+  miniads?: AdNetworkStats;
   totalWatched?: number;
   totalMax?: number;
   cooldownRemaining?: number;
