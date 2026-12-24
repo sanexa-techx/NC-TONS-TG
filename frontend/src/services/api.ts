@@ -665,7 +665,7 @@ export const api = {
   },
 
   async claimAdReward(
-    provider: 'adsgram' | 'monetag' | 'gigapub',
+    provider: 'monetag' | 'miniads' | 'adsgram',
     userId?: string | number
   ): Promise<{
     success: boolean;
