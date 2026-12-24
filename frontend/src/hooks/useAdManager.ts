@@ -1,164 +1,141 @@
-import { useCallback } from "react";
+import { useState, useCallback } from "react";
 import { adService } from "../services/adService.js";
 
-// Global state tracking to prevent any ad from interrupting active gameplay
-export const setGameActiveState = (active: boolean) => {
+export const setGameActive = (active: boolean) => {
   adService.setIsPlayingGame(active);
-  console.log(`[AdManager] Active game state: ${active ? "ACTIVE (60s ads paused)" : "INACTIVE (60s ads active)"}`);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("nc_game_mode_changed", { detail: { active } }));
-  }
 };
+export const setGameActiveState = setGameActive;
 
 export const isGameActive = () => adService.getIsPlayingGame();
 
-export function useAdManager(
-  userId: number | string,
-  onRewardClaimed?: (rewardData: any) => void
-) {
-  // Claim reward with backend
-  const claimReward = async (provider: "adsgram" | "monetag") => {
+export interface AdStatusData {
+  adsgram?: {
+    watched: number;
+    max: number;
+    requiredForWithdraw: number;
+    isWithdrawUnlocked: boolean;
+  };
+  monetag: {
+    watched: number;
+    max: number;
+    requiredForWithdraw: number;
+    isWithdrawUnlocked: boolean;
+  };
+  miniads?: {
+    watched: number;
+    max: number;
+    requiredForWithdraw: number;
+    isWithdrawUnlocked: boolean;
+  };
+  totalWatched: number;
+  totalMax: number;
+  cooldownRemaining: number;
+  canWithdraw: boolean;
+  withdrawalLimits?: any;
+}
+
+export function useAdManager(userId: string | number | bigint, _onReward?: any) {
+  const [adStatus, setAdStatus] = useState<AdStatusData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const fetchAdStatus = useCallback(async () => {
+    if (!userId) return;
     try {
-      const res = await fetch("/api/ads/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: userId.toString(), provider }),
-      });
-      const data = await res.json();
-      if (res.status === 429) {
-        const remaining = data.remainingSeconds || 30;
-        const expiresAt = Date.now() + remaining * 1000;
-        localStorage.setItem("ad_cooldown_expires_at", String(expiresAt));
-        window.dispatchEvent(new CustomEvent("ad_cooldown_started", { detail: { remaining } }));
-        const tg = (window as any).Telegram?.WebApp;
-        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred("warning");
-        alert(data.message || `Please wait ${remaining}s before watching another ad.`);
-        return null;
-      }
+      const res = await fetch(`/api/ads/status?userId=${userId}`);
       if (res.ok) {
-        const cooldown = data.cooldown || 30;
-        const expiresAt = Date.now() + cooldown * 1000;
-        localStorage.setItem("ad_cooldown_expires_at", String(expiresAt));
-        window.dispatchEvent(new CustomEvent("ad_cooldown_started", { detail: { remaining: cooldown } }));
-        const tg = (window as any).Telegram?.WebApp;
-        if (tg?.HapticFeedback) {
-          tg.HapticFeedback.notificationOccurred("success");
-        }
-        if (onRewardClaimed) onRewardClaimed(data);
-        return data;
-      } else {
-        alert(data.error || "Could not claim ad reward");
-        return null;
+        const data = await res.json();
+        setAdStatus(data);
       }
-    } catch (e) {
-      console.error("Ad claim error:", e);
-      return null;
+    } catch (err) {
+      console.error("Failed to fetch ad status:", err);
     }
+  }, [userId]);
+
+  const claimAdOnServer = async (provider: "monetag" | "miniads") => {
+    const res = await fetch("/api/ads/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: userId.toString(), provider }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed to claim ad");
+    await fetchAdStatus();
+    return data;
   };
 
-  // 1. Play Rewarded Monetag Ad (Strictly Monetag only)
   const showMonetagRewarded = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const watched = await adService.showMonetagAd("rewarded", "Monetag High-CPM Video");
-      if (watched) {
-        return await claimReward("monetag");
-      }
-    } catch (e: any) {
-      console.warn("Monetag error or dismissed:", e?.message || e);
+      const watched = await adService.showMonetagAd("rewarded", "Monetag Rewarded Ad");
+      if (!watched) throw new Error("Monetag ad was not completed.");
+      return await claimAdOnServer("monetag");
+    } finally {
+      setIsLoading(false);
     }
-    return null;
-  }, [userId]);
+  }, [userId, fetchAdStatus]);
 
-  // 2. Play Rewarded Gigapub Ad (Strictly Gigapub only - never Monetag)
-  const showGigapubRewarded = useCallback(async () => {
+  const showMiniAdsRewarded = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const watched = await adService.showGigapubAd("rewarded", "Gigapub Native Video");
-      if (watched) {
-        return await claimReward("monetag"); // Backend reward claim
+      const res = await adService.showMiniAdsRewarded();
+      if (res.done !== true) {
+        throw new Error(res.message || "No ad available right now, try again later.");
       }
-    } catch (e: any) {
-      console.warn("Gigapub error or dismissed:", e?.message || e);
+      return await claimAdOnServer("miniads");
+    } finally {
+      setIsLoading(false);
     }
-    return null;
-  }, [userId]);
+  }, [userId, fetchAdStatus]);
 
-  // 3. Play Rewarded Adsgram Video (Strictly Adsgram only)
-  const showAdsgramRewarded = useCallback(async () => {
-    try {
-      const watched = await adService.showAdsgramAd("rewarded", "Adsgram Video Reward");
-      if (watched) {
-        return await claimReward("adsgram");
-      }
-    } catch (err: any) {
-      console.warn("Adsgram error or dismissed:", err?.message || err);
-    }
-    return null;
-  }, [userId]);
-
-  // 4. Interstitial Trigger (Alternating 1:1, guarded against mid-game)
   const triggerInterstitial = useCallback(
-    async (
-      reason: "nav" | "start" | "withdraw" | "game_start" | "game_end" | "auto_30s" | "auto_60s"
-    ): Promise<boolean> => {
-      return await adService.triggerAlternatingInterstitial(reason);
+    async (reason: string = "navigation"): Promise<boolean> => {
+      return await adService.showMiniAdsInterstitial(reason);
     },
     []
   );
 
-  // 5. Pre-Game Helper
-  const showPreGameAd = useCallback(async (): Promise<boolean> => {
+  const showPreGameAd = useCallback(async () => {
     return await triggerInterstitial("game_start");
   }, [triggerInterstitial]);
 
-  // 6. Post-Game Interstitial (Immediately fires queued or post-game ad)
-  const showPostGameAd = useCallback(async (): Promise<boolean> => {
-    console.log("[AdManager] Triggering post-game ad via adService.onGameEnd()...");
+  const showPostGameAd = useCallback(async () => {
     return await adService.onGameEnd();
   }, []);
 
-  // 7. Withdrawal Limit Ad (Rewarded video/interstitial for 30 daily / 100 weekly limit pass)
-  const showWithdrawalLimitAd = useCallback(async (): Promise<any> => {
-    const claimLimitAd = async () => {
+  const showWithdrawalLimitAd = useCallback(
+    async (target: "daily" | "weekly") => {
+      setIsLoading(true);
       try {
-        const res = await fetch("/api/withdraw/watch-ad", {
+        const res = await fetch("/api/withdraw/break-limit/watch-ad", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: userId.toString() }),
+          body: JSON.stringify({ userId: userId.toString(), target }),
         });
         const data = await res.json();
-        if (res.ok) {
-          const tg = (window as any).Telegram?.WebApp;
-          if (tg?.HapticFeedback) {
-            tg.HapticFeedback.notificationOccurred("success");
-          }
-          if (onRewardClaimed) onRewardClaimed(data);
-          return data;
-        } else {
-          alert(data.error || "Could not record limit ad");
-          return null;
-        }
-      } catch (e) {
-        console.error("Limit ad claim error:", e);
-        return null;
+        if (!res.ok) throw new Error(data.error || "Failed to record limit break ad");
+        await fetchAdStatus();
+        return data;
+      } finally {
+        setIsLoading(false);
       }
-    };
+    },
+    [userId, fetchAdStatus]
+  );
 
-    // Show monetag ad via adService
+  const showLimitBreakAd = useCallback(async () => {
     await adService.showMonetagAd("rewarded", "Withdrawal Limit Breaker");
-    return await claimLimitAd();
-  }, [userId, onRewardClaimed]);
+  }, []);
 
   return {
-    showAdsgramRewarded,
-    showGigapubRewarded,
+    adStatus,
+    isLoading,
+    fetchAdStatus,
+    showMiniAdsRewarded,
     showMonetagRewarded,
     showWithdrawalLimitAd,
     triggerInterstitial,
     showPreGameAd,
     showPostGameAd,
-    setGameActiveState,
-    isGameActive,
+    showLimitBreakAd,
   };
 }
-
-export default useAdManager;
