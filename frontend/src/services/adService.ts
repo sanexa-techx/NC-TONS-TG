@@ -55,8 +55,8 @@ declare global {
   }
 }
 
-const MINI_ADS_BLOCK_ID = "mb-33665a33b4";
-const MINI_ADS_BOT_ID = "9231928826";
+const MINI_ADS_BLOCK_ID = "mb-bfd055af88";
+const MINI_ADS_BOT_ID = "8706822993";
 const MONETAG_ZONE_ID = "11886350";
 const MUTEX_COOLDOWN_MS = 1500;
 
@@ -321,7 +321,7 @@ class AdService {
         done: false,
         state: "error",
         description: "MiniAds SDK not loaded",
-        message: "Mini Empire Ads SDK did not load. Open inside Telegram (@DEIMmining_bot) and try again.",
+        message: "Mini Empire Ads SDK did not load. Open inside Telegram (@nctongrambot) and try again.",
       };
     }
 
