@@ -11,7 +11,7 @@ export const AdCountdownBadge: React.FC = () => {
     });
   }, []);
 
-  if (adState.modal.isOpen) {
+  if (adState.modal.isOpen || adState.isAdPlaying) {
     return (
       <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-purple-500/15 border border-purple-400/40 text-[11px] font-mono text-purple-300 font-bold shadow-xs animate-pulse">
         <Radio size={12} className="text-purple-400" />
@@ -29,24 +29,13 @@ export const AdCountdownBadge: React.FC = () => {
     );
   }
 
-  const isMonetag = adState.nextInterstitialProvider === "MONETAG";
-
   return (
     <div
-      className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-slate-900/80 border text-[11px] font-mono font-bold shadow-xs transition-colors ${
-        isMonetag
-          ? "border-emerald-500/30 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.15)]"
-          : "border-blue-500/30 text-blue-300 shadow-[0_0_10px_rgba(37,99,235,0.15)]"
-      }`}
-      title={`Next Interstitial Ad: ${adState.nextInterstitialProvider} in ${adState.secondsUntilNextInterstitial}s`}
+      className="flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-slate-900/80 border border-blue-500/30 text-blue-300 text-[11px] font-mono font-bold shadow-xs transition-colors shadow-[0_0_10px_rgba(37,99,235,0.15)]"
+      title="Interstitials powered by Mini Empire Ads (Auto Ads)"
     >
-      <Zap
-        size={12}
-        className={isMonetag ? "text-emerald-400 animate-pulse" : "text-blue-400 animate-pulse"}
-      />
-      <span>
-        {adState.nextInterstitialProvider} {adState.secondsUntilNextInterstitial}s
-      </span>
+      <Zap size={12} className="text-blue-400 animate-pulse" />
+      <span>MINI ADS AUTO</span>
     </div>
   );
 };
