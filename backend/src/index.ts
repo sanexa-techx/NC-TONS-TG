@@ -42,7 +42,7 @@ import { getFriendStats, claimFriendRewards, claimMilestoneReward } from './cont
 import { getUserProfile, getAvatarProxy } from './controllers/profileController.js';
 import dailyRouter from './routes/daily.js';
 import proofTasksRouter from './routes/proofTasks.js';
-import adsRouter from './routes/ads.js';
+import adsRouter, { handleMadsReward } from './routes/ads.js';
 import gamesRouter from './routes/games.js';
 import levelRouter from './routes/level.js';
 import membershipRouter from './routes/membership.js';
@@ -109,6 +109,8 @@ app.post('/api/keep-alive/ping', async (req, res) => {
   const result = await KeepAliveService.pingNow();
   res.json(result);
 });
+// Mini Empire Ads S2S Reward Verification Endpoint (GET /mads-reward?user=[userId])
+app.get('/mads-reward', handleMadsReward);
 
 // Anti-Fraud, Multi-Accounting & Device Fingerprint Engine
 app.use('/api', antiFraudCheck);
