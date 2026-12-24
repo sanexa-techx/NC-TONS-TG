@@ -1,308 +1,203 @@
 // src/services/adManager.ts
+// Wrapper around adService:
+// - Interstitial Ads: Mini Empire Ads (MiniAds) ONLY
+// - Rewarded Ads: Monetag + Mini Empire Ads (MiniAds) ONLY (GigaPub removed)
 
-export interface AdReward {
-  tier: string;
+import { adService } from "./adService.js";
+
+export interface TierRewardInfo {
   nc: number;
   ton: number;
-  fuelBoost: boolean;
+  tier: number;
+  tierLabel: string;
+  count: number;
+  maxDaily: number;
+  fuelBoost: number;
 }
 
 export interface RewardedResult {
   success: boolean;
-  provider?: string;
-  totalWatched?: number;
-  reward?: AdReward;
+  provider?: "MONETAG" | "MINIADS";
   reason?: string;
+  cooldownRemaining?: number;
+  dailyProgress?: { total: number; max: number };
+  reward?: TierRewardInfo;
+}
+
+export function calculateTierReward(count: number): TierRewardInfo {
+  const next = count + 1;
+  if (next <= 20) return { nc: 150, ton: 0.00001, tier: 1, tierLabel: "Tier 1", count: next, maxDaily: 100, fuelBoost: 25 };
+  if (next <= 50) return { nc: 200, ton: 0.000002, tier: 2, tierLabel: "Tier 2", count: next, maxDaily: 100, fuelBoost: 50 };
+  return { nc: 300, ton: 0, tier: 3, tierLabel: "Tier 3", count: next, maxDaily: 100, fuelBoost: 100 };
 }
 
 export interface InterstitialResult {
   shown: boolean;
-  provider?: string;
+  provider?: "MINIADS";
   reason?: string;
+  cooldownRemaining?: number;
 }
 
-export interface AdState {
-  lastInterstitialProvider: "monetag" | "gigapub";
+interface AdState {
   lastInterstitialTime: number;
   lastRewardedTime: number;
   lastRewardedByProvider: {
     monetag: number;
-    gigapub: number;
-    adsgram: number;
+    miniads: number;
   };
-  rewardedStep: number;
   counts: {
     monetag: number;
-    gigapub: number;
-    adsgram: number;
+    miniads: number;
   };
   dailyCaps: {
     monetag: number;
-    gigapub: number;
-    adsgram: number;
+    miniads: number;
   };
 }
 
-// Global Ad State tracking network turns, cooldowns, and daily caps
-export const AD_STATE: AdState = {
-  lastInterstitialProvider: "gigapub", // Starts with 'monetag' on first interstitial
+const AD_STATE: AdState = {
   lastInterstitialTime: 0,
   lastRewardedTime: 0,
-  lastRewardedByProvider: {
-    monetag: 0,
-    gigapub: 0,
-    adsgram: 0,
-  },
-  rewardedStep: 0, // Micro-rotation and Priority tracker
-  counts: {
-    monetag: 18, // Live sample progress
-    gigapub: 14,
-    adsgram: 6,
-  },
-  dailyCaps: {
-    monetag: 80,  // Priority 1
-    gigapub: 70,  // Priority 2
-    adsgram: 50,  // Priority 3 (Total = 200 Daily System)
-  },
+  lastRewardedByProvider: { monetag: 0, miniads: 0 },
+  counts: { monetag: 0, miniads: 0 },
+  dailyCaps: { monetag: 100, miniads: 100 },
 };
 
-export const INTERSTITIAL_COOLDOWN_MS = 60 * 1000; // 60 seconds (1:1 alternating ad cooldown)
-export const REWARDED_COOLDOWN_MS = 30 * 1000;     // 30 seconds
+const REWARDED_COOLDOWN_MS = 5000;
 
-import { adService } from "./adService.js";
-
-// Game Mode State Tracking (suppresses 60s interstitial ads during active gameplay)
-export const setGameActiveState = (active: boolean) => {
+export function setGameActive(active: boolean) {
   adService.setIsPlayingGame(active);
-  console.log(`[AdManager] Game mode: ${active ? "ACTIVE (60s ads paused)" : "INACTIVE (60s ads resumed)"}`);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("nc_game_mode_changed", { detail: { active } }));
-  }
-};
-export const isGameActive = () => adService.getIsPlayingGame();
+}
+export const setGameActiveState = setGameActive;
 
-
+export function isGameActive(): boolean {
+  return adService.getIsPlayingGame();
+}
 
 export const Providers = {
-  // --- MONETAG ---
   async showMonetagRewarded(): Promise<boolean> {
-    return await adService.showMonetagAd("rewarded", "Monetag High-CPM Video");
+    return await adService.showMonetagAd("rewarded", "Monetag Rewarded Ad");
   },
-
-  async showMonetagInterstitial(): Promise<boolean> {
-    return await adService.showMonetagAd("interstitial", "Monetag Interstitial");
+  async showMiniAdsRewarded() {
+    return await adService.showMiniAdsRewarded();
   },
-
-  // --- GIGAPUB (Strictly Isolated - NEVER calls Monetag) ---
-  async showGigapubRewarded(): Promise<boolean> {
-    return await adService.showGigapubAd("rewarded", "Gigapub Native Video");
-  },
-
-  async showGigapubInterstitial(): Promise<boolean> {
-    return await adService.showGigapubAd("interstitial", "Gigapub Interstitial");
-  },
-
-  // --- ADSGRAM ---
-  async showAdsgramRewarded(): Promise<boolean> {
-    return await adService.showAdsgramAd("rewarded", "Adsgram Video Reward");
+  async showMiniAdsInterstitial(): Promise<boolean> {
+    return await adService.showMiniAdsInterstitial("adManager");
   },
 };
 
-// 2. REWARDED AD: Single-network turn execution (Monetag -> Gigapub -> Adsgram) with ZERO fallback overlap
 export async function showSmartRewardedAd(ignoreCooldown = false): Promise<RewardedResult> {
   const now = Date.now();
-  const timeLeft = Math.ceil((AD_STATE.lastRewardedTime + REWARDED_COOLDOWN_MS - now) / 1000);
-
-  if (!ignoreCooldown && timeLeft > 0) {
-    return {
-      success: false,
-      reason: `Please wait ${timeLeft}s cooldown to protect maximum CPM rates.`,
-    };
-  }
+  const totalCap = AD_STATE.dailyCaps.monetag + AD_STATE.dailyCaps.miniads;
+  const totalCount = AD_STATE.counts.monetag + AD_STATE.counts.miniads;
 
   if (!adService.canPlayAd()) {
-    return {
-      success: false,
-      reason: "An ad is currently playing or on cooldown (5s mutex). Please wait.",
-    };
+    return { success: false, reason: "An ad is currently playing or cooling down. Please wait." };
   }
 
-  // Single Network Turn: 0: Monetag -> 1: Gigapub -> 2: Adsgram
-  const stepIndex = AD_STATE.rewardedStep % 3;
-  const network: "monetag" | "gigapub" | "adsgram" =
-    stepIndex === 0 ? "monetag" : stepIndex === 1 ? "gigapub" : "adsgram";
-
-  if (AD_STATE.counts[network] >= AD_STATE.dailyCaps[network]) {
-    return {
-      success: false,
-      reason: `${network.toUpperCase()} daily cap of ${AD_STATE.dailyCaps[network]} ads reached!`,
-    };
+  if (!ignoreCooldown && now - AD_STATE.lastRewardedTime < REWARDED_COOLDOWN_MS) {
+    const remaining = Math.ceil((REWARDED_COOLDOWN_MS - (now - AD_STATE.lastRewardedTime)) / 1000);
+    return { success: false, reason: `Please wait ${remaining}s before watching another ad.`, cooldownRemaining: remaining };
   }
 
-  try {
-    let success = false;
-    if (network === "monetag") success = await Providers.showMonetagRewarded();
-    else if (network === "gigapub") success = await Providers.showGigapubRewarded();
-    else if (network === "adsgram") success = await Providers.showAdsgramRewarded();
+  const network: "monetag" | "miniads" = totalCount % 2 === 0 ? "monetag" : "miniads";
 
-    if (!success) {
+  if (network === "monetag") {
+    const success = await Providers.showMonetagRewarded();
+    if (success) {
+      AD_STATE.counts.monetag += 1;
+      AD_STATE.lastRewardedTime = Date.now();
+      AD_STATE.lastRewardedByProvider.monetag = Date.now();
       return {
-        success: false,
-        reason: `${network.toUpperCase()} ad was dismissed or cancelled.`,
+        success: true,
+        provider: "MONETAG",
+        reward: calculateTierReward(AD_STATE.counts.monetag - 1),
+        dailyProgress: { total: AD_STATE.counts.monetag + AD_STATE.counts.miniads, max: totalCap },
       };
     }
-
-    // Update state upon success
-    AD_STATE.counts[network] += 1;
-    AD_STATE.rewardedStep += 1;
-    AD_STATE.lastRewardedTime = Date.now();
-    AD_STATE.lastRewardedByProvider[network] = Date.now();
-
-    const totalWatched =
-      AD_STATE.counts.monetag + AD_STATE.counts.gigapub + AD_STATE.counts.adsgram;
-
-    return {
-      success: true,
-      provider: network.toUpperCase(),
-      totalWatched,
-      reward: calculateTierReward(totalWatched),
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      reason: err?.message || `${network.toUpperCase()} ad error.`,
-    };
+    return { success: false, provider: "MONETAG", reason: "Monetag ad playback cancelled. Please try again." };
+  } else {
+    const res = await Providers.showMiniAdsRewarded();
+    if (res.done === true) {
+      AD_STATE.counts.miniads += 1;
+      AD_STATE.lastRewardedTime = Date.now();
+      AD_STATE.lastRewardedByProvider.miniads = Date.now();
+      return {
+        success: true,
+        provider: "MINIADS",
+        reward: calculateTierReward(AD_STATE.counts.miniads - 1),
+        dailyProgress: { total: AD_STATE.counts.monetag + AD_STATE.counts.miniads, max: totalCap },
+      };
+    }
+    return { success: false, provider: "MINIADS", reason: res.message || "No ad available right now, try again later." };
   }
 }
 
-// 2b. SPECIFIC PROVIDER REWARDED AD: Dedicated Button Trigger with 30s Cooldown
 export async function showSpecificRewardedAd(
-  provider: "monetag" | "gigapub" | "adsgram",
+  provider: "monetag" | "miniads",
   ignoreCooldown = false
 ): Promise<RewardedResult> {
   const now = Date.now();
-  const lastTime = AD_STATE.lastRewardedByProvider[provider] || 0;
-  const timeLeft = Math.max(0, Math.ceil((lastTime + REWARDED_COOLDOWN_MS - now) / 1000));
-
-  if (!ignoreCooldown && timeLeft > 0) {
-    return {
-      success: false,
-      reason: `${provider.toUpperCase()} is cooling down (${timeLeft}s remaining).`,
-    };
-  }
+  const totalCap = AD_STATE.dailyCaps.monetag + AD_STATE.dailyCaps.miniads;
 
   if (!adService.canPlayAd()) {
-    return {
-      success: false,
-      reason: "An ad is currently playing or on cooldown (5s mutex). Please wait.",
-    };
+    return { success: false, reason: "An ad is currently playing or cooling down." };
   }
 
-  if (AD_STATE.counts[provider] >= AD_STATE.dailyCaps[provider]) {
-    return {
-      success: false,
-      reason: `${provider.toUpperCase()} daily cap of ${AD_STATE.dailyCaps[provider]} ads reached!`,
-    };
+  const lastTime = AD_STATE.lastRewardedByProvider[provider] || 0;
+  if (!ignoreCooldown && now - lastTime < REWARDED_COOLDOWN_MS) {
+    const remaining = Math.ceil((REWARDED_COOLDOWN_MS - (now - lastTime)) / 1000);
+    return { success: false, reason: `Wait ${remaining}s before watching another ${provider.toUpperCase()} ad.`, cooldownRemaining: remaining };
   }
 
-  try {
-    if (provider === "monetag") await Providers.showMonetagRewarded();
-    else if (provider === "gigapub") await Providers.showGigapubRewarded();
-    else if (provider === "adsgram") await Providers.showAdsgramRewarded();
-
-    AD_STATE.counts[provider] += 1;
-    AD_STATE.lastRewardedByProvider[provider] = Date.now();
+  if (provider === "monetag") {
+    const ok = await Providers.showMonetagRewarded();
+    if (!ok) return { success: false, provider: "MONETAG", reason: "Monetag ad was not completed." };
+    AD_STATE.counts.monetag += 1;
     AD_STATE.lastRewardedTime = Date.now();
-    AD_STATE.rewardedStep += 1;
-
-    const totalWatched =
-      AD_STATE.counts.monetag + AD_STATE.counts.gigapub + AD_STATE.counts.adsgram;
-
-    return {
-      success: true,
-      provider: provider.toUpperCase(),
-      totalWatched,
-      reward: calculateTierReward(totalWatched),
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      reason: err?.message || `${provider.toUpperCase()} ad could not be loaded. Please try again.`,
-    };
+    AD_STATE.lastRewardedByProvider.monetag = Date.now();
+    return { success: true, provider: "MONETAG", dailyProgress: { total: AD_STATE.counts.monetag + AD_STATE.counts.miniads, max: totalCap } };
   }
+
+  const res = await Providers.showMiniAdsRewarded();
+  if (res.done !== true) {
+    return { success: false, provider: "MINIADS", reason: res.message || "No ad available right now, try again later." };
+  }
+
+  AD_STATE.counts.miniads += 1;
+  AD_STATE.lastRewardedTime = Date.now();
+  AD_STATE.lastRewardedByProvider.miniads = Date.now();
+  return { success: true, provider: "MINIADS", dailyProgress: { total: AD_STATE.counts.monetag + AD_STATE.counts.miniads, max: totalCap } };
 }
 
-// 3. INTERSTITIAL AD: 1:1 Alternating with strict mutex protection
 export async function triggerAlternatingInterstitial(_ignoreCooldown = false): Promise<InterstitialResult> {
-  const shown = await adService.triggerAlternatingInterstitial("adManager");
-  const currentProvider = adService.getSnapshot().lastInterstitialProvider.toUpperCase();
-  return {
-    shown,
-    provider: currentProvider,
-    reason: shown ? undefined : "Interstitial suppressed by cooldown or mutex lock",
-  };
-}
-
-// 4. 3-Tier Dynamic Reward Calculator (protects TON against remnant CPM)
-export function calculateTierReward(totalAdsWatched: number): AdReward {
-  if (totalAdsWatched <= 20) {
-    // Tier 1 (Ads 1-20): High CPM -> High Reward
-    return { tier: "TIER 1 (HIGH)", nc: 300, ton: 0.0005, fuelBoost: false };
-  } else if (totalAdsWatched <= 50) {
-    // Tier 2 (Ads 21-50): Mid CPM -> Mid Reward
-    return { tier: "TIER 2 (MID)", nc: 200, ton: 0.0002, fuelBoost: false };
-  } else {
-    // Tier 3 (Ads 51-200): Low Remnant CPM -> Only NC & Mining Fuel (0 TON loss!)
-    return { tier: "TIER 3 (FUEL)", nc: 150, ton: 0, fuelBoost: true };
+  const shown = await adService.showMiniAdsInterstitial("adManager");
+  if (shown) {
+    AD_STATE.lastInterstitialTime = Date.now();
+    return { shown: true, provider: "MINIADS" };
   }
+  return { shown: false, provider: "MINIADS", reason: "Interstitial skipped or unavailable" };
 }
 
-export function getAdManagerStats() {
-  const totalWatched =
-    AD_STATE.counts.monetag + AD_STATE.counts.gigapub + AD_STATE.counts.adsgram;
-  const currentTier = calculateTierReward(totalWatched + 1);
+export function getAdStats() {
   const now = Date.now();
-  const rewardedCooldownLeft = Math.max(
-    0,
-    Math.ceil((AD_STATE.lastRewardedTime + REWARDED_COOLDOWN_MS - now) / 1000)
-  );
-  const providerCooldowns = {
-    monetag: Math.max(
-      0,
-      Math.ceil((AD_STATE.lastRewardedByProvider.monetag + REWARDED_COOLDOWN_MS - now) / 1000)
-    ),
-    gigapub: Math.max(
-      0,
-      Math.ceil((AD_STATE.lastRewardedByProvider.gigapub + REWARDED_COOLDOWN_MS - now) / 1000)
-    ),
-    adsgram: Math.max(
-      0,
-      Math.ceil((AD_STATE.lastRewardedByProvider.adsgram + REWARDED_COOLDOWN_MS - now) / 1000)
-    ),
-  };
-  const interstitialCooldownLeft = Math.max(
-    0,
-    Math.ceil((AD_STATE.lastInterstitialTime + INTERSTITIAL_COOLDOWN_MS - now) / 1000)
-  );
-
-  const savedLast =
-    typeof localStorage !== "undefined"
-      ? localStorage.getItem("nc_last_tab_ad_provider")
-      : null;
-  const currentLast =
-    savedLast === "monetag" || savedLast === "gigapub"
-      ? savedLast
-      : AD_STATE.lastInterstitialProvider;
+  const totalWatched = AD_STATE.counts.monetag + AD_STATE.counts.miniads;
+  const totalCap = AD_STATE.dailyCaps.monetag + AD_STATE.dailyCaps.miniads;
 
   return {
-    counts: { ...AD_STATE.counts },
-    dailyCaps: { ...AD_STATE.dailyCaps },
+    counts: { ...AD_STATE.counts, adsgram: 0 },
+    dailyCaps: { ...AD_STATE.dailyCaps, adsgram: 100 },
     totalWatched,
-    totalCap: 200,
-    currentTier,
-    rewardedCooldownLeft,
-    providerCooldowns,
-    interstitialCooldownLeft,
-    nextInterstitialProvider: currentLast === "monetag" ? "GIGAPUB" : "MONETAG",
+    totalCap,
+    providerCooldowns: {
+      monetag: Math.max(0, Math.ceil((AD_STATE.lastRewardedByProvider.monetag + REWARDED_COOLDOWN_MS - now) / 1000)),
+      miniads: Math.max(0, Math.ceil((AD_STATE.lastRewardedByProvider.miniads + REWARDED_COOLDOWN_MS - now) / 1000)),
+    },
+    rewardedCooldownRemaining: Math.max(0, Math.ceil((AD_STATE.lastRewardedTime + REWARDED_COOLDOWN_MS - now) / 1000)),
+    interstitialCooldownRemaining: 0,
+    interstitialCooldownLeft: 0,
+    nextInterstitialProvider: "MINIADS" as const,
   };
 }
+
+export const getAdManagerStats = getAdStats;
