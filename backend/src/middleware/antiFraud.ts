@@ -2,7 +2,7 @@
 import { Request, Response, NextFunction } from "express";
 import { pool } from "../db/db.js";
 import { bot } from "../bot/bot.js";
-import { ENV } from "../config/env.js";
+import { ENV, isAdmin } from "../config/env.js";
 
 const ADMIN_CHANNEL_ID = ENV.ADMIN_CHANNEL_ID;
 
@@ -46,6 +46,17 @@ export async function antiFraudCheck(req: Request, res: Response, next: NextFunc
 
   if (!rawUserId) return next();
   const userId = rawUserId.toString();
+
+  // Admins are never auto-suspended or blocked by anti-fraud.
+  if (isAdmin(userId)) {
+    try {
+      await pool.query(
+        "UPDATE users SET is_banned = FALSE, ban_reason = NULL WHERE id = $1 AND is_banned = TRUE",
+        [userId]
+      );
+    } catch {}
+    return next();
+  }
 
   const client = await pool.connect();
   try {
@@ -128,31 +139,14 @@ export async function antiFraudCheck(req: Request, res: Response, next: NextFunc
         }
       }
 
-      // Hard Ban condition: 4+ accounts on 1 device hash
+      // Multi-account cluster detection: flag for manual Admin Panel review only (never auto-ban)
       if (accountsOnDevice >= 4) {
-        await client.query(
-          "UPDATE users SET is_banned = TRUE, ban_reason = 'Sybil Botnet: 4+ accounts clustered on 1 physical device', risk_score = 100 WHERE id = $1",
-          [userId]
-        );
-
-        // Send alert card to Admin Channel
-        if (bot?.telegram && ADMIN_CHANNEL_ID) {
-          bot.telegram
-            .sendMessage(
-              ADMIN_CHANNEL_ID,
-              `🚨 <b>AUTOMATED BOT BAN EXECUTED</b>\n\n` +
-                `👤 <b>User ID:</b> <code>${userId}</code>\n` +
-                `📱 <b>Device Hash:</b> <code>${deviceHash.slice(0, 16)}...</code>\n` +
-                `👥 <b>Clustered Accounts:</b> ${accountsOnDevice}\n` +
-                `🌐 <b>IP:</b> <code>${ipAddress}</code>\n` +
-                `⚖️ <b>Action:</b> Permanent Blacklist`,
-              { parse_mode: "HTML" }
-            )
-            .catch(() => {});
-        }
-
-        client.release();
-        return res.status(403).json({ error: "Access Denied: Multiple accounts on one device" });
+        calculatedRisk = 100;
+        await logSecurityEvent(client, userId, "MULTI_ACCOUNT_CLUSTER", "HIGH", {
+          deviceHash: deviceHash.slice(0, 16),
+          accountsOnDevice,
+          ipAddress,
+        });
       }
 
       // Update user risk score and last seen metadata
