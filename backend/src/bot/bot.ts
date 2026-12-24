@@ -196,21 +196,20 @@ export function registerMasterBotHandlers(b: Telegraf) {
     if (from.is_bot) {
       return;
     }
-
+    if (isAdmin(from.id)) {
+      await pool
+        .query(
+          "UPDATE users SET is_banned = FALSE, ban_reason = NULL WHERE id = $1 AND is_banned = TRUE",
+          [from.id]
+        )
+        .catch(() => {});
+      return next();
+    }
+    
     // 2. Enforce Sliding-Window Rate Limit
     const rate = checkRateLimit(from.id);
     if (!rate.allowed) {
-      if (rate.violationCount && rate.violationCount > 7) {
-        // Auto-ban persistent spammers
-        await pool
-          .query(
-            "UPDATE users SET is_banned = TRUE, ban_reason = 'Automated Command Flood / Spam Script' WHERE id = $1",
-            [from.id]
-          )
-          .catch(() => {});
-        return ctx.reply("⛔ Your account has been permanently blacklisted for automated command spamming.");
-      }
-      return ctx.reply("⚠️ Too many requests. Please slow down.");
+         return ctx.reply("⚠️ Too many requests. Please slow down.");
     }
 
     // 3. Drop Banned Accounts
