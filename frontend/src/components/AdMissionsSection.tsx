@@ -88,7 +88,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
   }, [fetchStatus]);
 
   // Mandatory 3-Category Combo Lock Execution:
-  // Step 1: MONETAG -> Step 2: GIGAPUB -> STEP 3: GIGAPUB BONUS -> Combo Bonus!
+  // Step 1: MONETAG -> STEP 2: MINI EMPIRE ADS -> STEP 3: MINI EMPIRE BONUS -> Combo Bonus!
   const handleWatchComboStep = async (step: 1 | 2 | 3) => {
     if (loadingStep !== null) return;
     if (adEngineState.comboStep !== step) return;
@@ -102,11 +102,11 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
     setAdFeedback(null);
     setComboBonusToast(null);
 
-    const providerMap: Record<1 | 2 | 3, "monetag" | "gigapub" | "adsgram"> = {
-      1: "monetag",
-      2: "gigapub",
-      3: "adsgram",
-    };
+    const providerMap: Record<1 | 2 | 3, "monetag" | "miniads"> = {
+    1: "monetag",
+    2: "miniads",
+    3: "miniads",
+  };
     const provider = providerMap[step];
 
     try {
@@ -115,29 +115,21 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
       // Clicking Gigapub MUST ONLY call Gigapub SDK/modal. Never fallback to Monetag.
       // Clicking Adsgram MUST ONLY call Adsgram SDK/modal.
       let success = false;
+      let failureMessage = "Playback cancelled or timed out. Please try again.";
       if (step === 1) {
-        console.log("[AdMissions] Watching Step 1: Strictly executing MONETAG ONLY...");
-        success = await adService.showMonetagAd(
-          "rewarded",
-          "Step 1 of 3: MONETAG"
-        );
-      } else if (step === 2) {
-        console.log("[AdMissions] Watching Step 2: Strictly executing GIGAPUB ONLY (No Monetag fallback)...");
-        success = await adService.showGigapubAd(
-          "rewarded",
-          "Step 2 of 3: GIGAPUB"
-        );
-      } else if (step === 3) {
-        console.log("[AdMissions] Watching Step 3: Strictly executing ADSGRAM ONLY...");
-        success = await adService.showAdsgramAd(
-          "rewarded",
-          "Step 3 of 3: ADSGRAM"
-        );
+        console.log("[AdMissions] Watching Step 1: MONETAG Rewarded...");
+        success = await adService.showMonetagAd("rewarded", "Step 1 of 3: MONETAG");
+      } else {
+        console.log(`[AdMissions] Watching Step ${step}: MINI EMPIRE ADS Rewarded...`);
+        const res = await adService.showMiniAdsRewarded();
+        success = res.done === true;
+        if (!success && res.message) {
+          failureMessage = res.message;
+        }
       }
 
       if (!success) {
-        setAdFeedback(`Playback cancelled or timed out. Please try again.`);
-        setLoadingStep(null);
+        setAdFeedback(failureMessage);
         return;
       }
 
@@ -189,14 +181,14 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
         );
       } else {
         setAdFeedback(
-          `🎉 Step ${step} (${provider.toUpperCase()}) Completed! Step ${nextStep} is now unlocked.`
+          `🎉 Step ${step} (${(provider === "miniads" ? "MINI EMPIRE ADS" : "MONETAG")}) Completed! Step ${nextStep} is now unlocked.`
         );
       }
 
       fetchStatus();
       if (onRewardClaimed) onRewardClaimed();
     } catch (err: any) {
-      setAdFeedback(err.message || `Failed to complete ${provider.toUpperCase()} ad.`);
+      setAdFeedback(err.message || `Failed to complete ${(provider === "miniads" ? "MINI EMPIRE ADS" : "MONETAG")} ad.`);
     } finally {
       setLoadingStep(null);
     }
@@ -294,7 +286,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 </span>
               </h4>
               <p className="text-[10px] font-mono text-slate-400">
-                Monetag → Gigapub cycle for +Combo Bonus
+                Monetag → Mini Empire Ads cycle for +Combo Bonus
               </p>
             </div>
           </div>
@@ -349,7 +341,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
             ) : (
               <Lock size={12} />
             )}
-            <span>2. GIGAPUB</span>
+            <span>2. MINI EMPIRE</span>
           </div>
 
           <ArrowRight size={13} className="text-slate-500" />
@@ -421,7 +413,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">High-CPM Interstitial / Rewarded</span>
+                  <span className="text-[10px] font-mono text-slate-400">Monetag Rewarded Ad</span>
                 </div>
               </div>
 
@@ -461,7 +453,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
             )}
           </div>
 
-          {/* STEP 2: GIGAPUB CARD */}
+          {/* STEP 2: MINI EMPIRE ADS CARD */}
           <div
             className={`p-3.5 rounded-2xl border transition-all ${
               currentStep === 2
@@ -484,7 +476,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-white">STEP 2: GIGAPUB</span>
+                    <span className="text-xs font-black text-white">STEP 2: MINI EMPIRE ADS</span>
                     {currentStep === 2 && (
                       <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-blue-600/20 text-blue-300 border border-blue-500/40">
                         ACTIVE STEP
@@ -501,7 +493,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">Telegram Native Rewarded</span>
+                  <span className="text-[10px] font-mono text-slate-400">Mini Empire Ads Rewarded</span>
                 </div>
               </div>
 
@@ -518,13 +510,13 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 className="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition active:scale-98 shadow-md shadow-blue-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loadingStep === 2 ? (
-                  <span>STREAMING GIGAPUB AD...</span>
+                  <span>LOADING MINI EMPIRE AD...</span>
                 ) : adEngineState.isAdPlaying ? (
                   <span>AD IN PROGRESS...</span>
                 ) : (
                   <>
                     <Play size={13} className="fill-white" />
-                    <span>WATCH STEP 2 (GIGAPUB)</span>
+                    <span>WATCH AD (MINI EMPIRE)</span>
                   </>
                 )}
               </button>
@@ -541,7 +533,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
             )}
           </div>
 
-          {/* STEP 3: GIGAPUB BONUS CARD */}
+          {/* STEP 3: MINI EMPIRE BONUS CARD */}
           <div
             className={`p-3.5 rounded-2xl border transition-all ${
               currentStep === 3
@@ -562,7 +554,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-white">STEP 3: GIGAPUB BONUS</span>
+                    <span className="text-xs font-black text-white">STEP 3: MINI EMPIRE BONUS</span>
                     {currentStep === 3 ? (
                       <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-purple-600/20 text-purple-300 border border-purple-500/40 animate-pulse">
                         FINAL STEP • +COMBO BONUS
@@ -573,7 +565,7 @@ export const AdMissionsSection: React.FC<AdMissionsSectionProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">GigaPub Bonus Rewarded Ad</span>
+                  <span className="text-[10px] font-mono text-slate-400">Mini Empire Bonus Rewarded Ad</span>
                 </div>
               </div>
 
