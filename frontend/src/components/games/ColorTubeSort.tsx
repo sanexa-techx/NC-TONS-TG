@@ -388,7 +388,7 @@ export const ColorTubeSort: React.FC<GameProps> = ({
   const isEligibleForClaim = elapsedSeconds >= 15 && moves >= 8;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 select-none w-full max-w-md mx-auto">
+    <div className="min-h-full flex-1 bg-slate-950 text-slate-100 flex flex-col justify-between p-3 select-none w-full max-w-md mx-auto">
       {/* Top Header */}
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <button

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, FileText, ShieldCheck, ExternalLink } from 'lucide-react';
 
 interface LegalModalProps {
@@ -22,13 +23,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-black/85 backdrop-blur-md z-[10000] flex items-center justify-center p-3 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-3xl w-full max-w-lg p-5 text-slate-100 flex flex-col max-h-[85vh] shadow-2xl relative"
+        className="bg-[#0B1120] border border-white/15 rounded-3xl w-full max-w-lg p-5 text-slate-100 flex flex-col max-h-[85vh] shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -183,7 +184,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

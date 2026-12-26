@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import WebApp from '@twa-dev/sdk';
 import { X, Copy, Check, Shield, Terminal, MessageSquare } from 'lucide-react';
 import { TonIcon } from './icons/index.js';
@@ -50,13 +51,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const parsedTon = parseFloat(tonDisplay);
   const tonDisplayNum = isNaN(parsedTon) ? '0.00000' : parsedTon.toFixed(5);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-black/85 backdrop-blur-md z-[9999] flex items-center justify-center p-3"
       onClick={onClose}
     >
       <div
-        className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-3xl w-full max-w-sm p-6 text-slate-100 space-y-5 relative shadow-2xl"
+        className="bg-[#0B1120] border border-white/15 rounded-3xl w-full max-w-sm max-h-[85dvh] overflow-y-auto p-5 text-slate-100 space-y-4 relative shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -154,7 +155,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* Stats Grid */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-slate-950/70 p-3 rounded-xl border border-white/10 space-y-1">
-            <span className="block text-[10px] text-slate-400 font-semibold">Total TON</span>
+            <span className="block text-[10px] text-slate-400 font-semibold">Total GRAM</span>
             <div className="flex items-center gap-1.5 font-mono font-bold text-blue-400">
               <TonIcon className="w-3.5 h-3.5" />
               <span>{tonDisplayNum}</span>
@@ -226,6 +227,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         initialTab={legalTab || 'terms'}
         onClose={() => setLegalTab(null)}
       />
-    </div>
+    </div>,
+    document.body
   );
 };
