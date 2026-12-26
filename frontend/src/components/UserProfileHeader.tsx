@@ -47,14 +47,14 @@ export const UserProfileHeader: React.FC<UserProfileHeaderProps> = ({
       {/* User Info Capsule — click opens full profile modal */}
       <div
         onClick={() => setIsModalOpen(true)}
-        className="flex items-center gap-2.5 cursor-pointer active:scale-[0.98] transition select-none"
+        className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer active:scale-[0.98] transition select-none"
         role="button"
         tabIndex={0}
         aria-label="Open operator profile"
       >
         {/* Avatar with power ring indicator */}
         <div className="relative flex-shrink-0">
-          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-emerald-400/80 bg-slate-900 flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.35)]">
+          <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-emerald-400/80 bg-slate-900 flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.35)]">
             {avatarUrl && !imgError ? (
               <img
                 src={avatarUrl}
@@ -79,7 +79,7 @@ export const UserProfileHeader: React.FC<UserProfileHeaderProps> = ({
         {/* Name & Telegram ID pill */}
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-black text-xs text-white truncate max-w-[110px]">
+            <span className="font-black text-xs text-white truncate max-w-[84px]">
               {user.firstName}
             </span>
             <span className="text-[9px] bg-blue-600/20 text-blue-300 font-bold px-1.5 rounded-full border border-blue-400/50 leading-4 shadow-2xs">

@@ -180,7 +180,7 @@ export const App: React.FC = () => {
   // Loading Splash
   if (authLoading || membershipVerified === null) {
     return (
-      <div className="min-h-screen bg-[#060911] text-white flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
+      <div className="h-[var(--tma-viewport-height,100dvh)] w-full bg-[#060911] text-white flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
         <div className="absolute top-1/4 -left-20 w-72 h-72 rounded-full bg-emerald-500/15 blur-[90px] pointer-events-none" />
         <div className="absolute bottom-1/4 -right-20 w-72 h-72 rounded-full bg-blue-600/15 blur-[90px] pointer-events-none" />
         
@@ -208,7 +208,7 @@ export const App: React.FC = () => {
 
   return (
     <TonConnectUIProvider manifestUrl={manifestUrl}>
-      <div className="min-h-screen bg-[#060911] text-slate-100 flex flex-col selection:bg-[#10B981] selection:text-white relative overflow-hidden">
+      <div className="h-[var(--tma-viewport-height,100dvh)] w-full bg-[#060911] text-slate-100 flex flex-col selection:bg-[#10B981] selection:text-white relative overflow-hidden">
         {/* Ambient Radial Neon-Emerald and Cobalt-Blue Background Light Blurs */}
         <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
           <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-emerald-500/12 blur-[100px]" />
@@ -217,14 +217,14 @@ export const App: React.FC = () => {
         </div>
 
         {/* Sticky Profile Header — Obsidian Glassmorphism */}
-        <header className="sticky top-0 z-20 w-full bg-slate-950/80 backdrop-blur-2xl border-b border-white/10 px-4 py-2.5 shadow-2xl shadow-black/80">
-          <div className="w-full max-w-md mx-auto flex items-center justify-between gap-2">
+        <header className="shrink-0 z-20 w-full bg-slate-950/90 backdrop-blur-2xl border-b border-white/10 px-3 pb-2 shadow-xl shadow-black/70 tma-header">
+          <div className="w-full max-w-md mx-auto flex items-center justify-between gap-1.5">
             <UserProfileHeader
               user={user}
               livePowerPercentage={livePowerPercentage}
               liveTonBalance={liveTonBalance}
             />
-            <div className="flex items-center space-x-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <AdCountdownBadge />
               <OnlinePlayersBadge userId={user?.id} />
               <NotificationBellButton user={user} />
@@ -250,7 +250,7 @@ export const App: React.FC = () => {
         </header>
 
         {/* Main Content Pages */}
-        <main className="flex-1 w-full max-w-md mx-auto relative z-10">
+        <main className="flex-1 min-h-0 w-full max-w-md mx-auto relative z-10 overflow-y-auto overflow-x-hidden overscroll-contain pb-24">
           {activeTab === 'mining' && (
             <MiningDashboard
               user={user}

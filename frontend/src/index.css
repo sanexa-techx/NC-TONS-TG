@@ -3,12 +3,37 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --tma-viewport-height: 100dvh;
+    --tma-safe-top: 0px;
+    --tma-safe-bottom: 0px;
+  }
+
+  html, body, #root {
+    height: var(--tma-viewport-height, var(--tg-viewport-stable-height, 100dvh));
+    max-height: var(--tma-viewport-height, var(--tg-viewport-stable-height, 100dvh));
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
   body {
     background-color: #060911;
     color: #f1f5f9;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
+}
+
+.tma-header {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), var(--tma-safe-top, 0px)) + 8px);
+}
+
+.tma-navbar {
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tma-safe-bottom, 0px)) + 6px);
 }
 
 /* Obsidian Glassmorphism Design Tokens */
