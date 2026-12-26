@@ -900,6 +900,41 @@ return handleResponse(res);
     });
     return handleResponse(res);
   },
+
+  // In-App Notifications & Player-to-Admin Support Messaging
+  async getNotifications(): Promise<{ isAdmin: boolean; unreadCount: number; messages: any[] }> {
+    const res = await fetch('/api/notifications', {
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
+  async sendAdminNotificationMessage(message: string, subject?: string): Promise<any> {
+    const res = await fetch('/api/notifications/send', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ message, subject }),
+    });
+    return handleResponse(res);
+  },
+
+  async markNotificationsRead(id?: number): Promise<any> {
+    const res = await fetch('/api/notifications/mark-read', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(id ? { id } : {}),
+    });
+    return handleResponse(res);
+  },
+
+  async replyToNotification(id: number, reply: string): Promise<any> {
+    const res = await fetch(`/api/notifications/${id}/reply`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ reply }),
+    });
+    return handleResponse(res);
+  },
 };
 
 

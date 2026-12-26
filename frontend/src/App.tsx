@@ -12,6 +12,7 @@ import { WalletPage } from './pages/WalletPage.js';
 import { AdminV2Page as AdminPage } from './pages/AdminV2Page.js';
 import { OnlinePlayersBadge } from './components/OnlinePlayersBadge.js';
 import { UserProfileHeader } from './components/UserProfileHeader.js';
+import { NotificationBellButton } from './components/NotificationCenterModal.js';
 import DailyStreakModal from './components/DailyStreakModal.js';
 import { DailyStreakStatusResponse } from './types/index.js';
 import { adService } from './services/adService.js';
@@ -226,6 +227,7 @@ export const App: React.FC = () => {
             <div className="flex items-center space-x-1.5 shrink-0">
               <AdCountdownBadge />
               <OnlinePlayersBadge userId={user?.id} />
+              <NotificationBellButton user={user} />
                   <button
                     type="button"
                     onClick={() => setLangModalOpen(true)}
