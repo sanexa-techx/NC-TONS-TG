@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import WebApp from '@twa-dev/sdk';
-import { X, Copy, Check, Shield, Terminal } from 'lucide-react';
+import { X, Copy, Check, Shield, Terminal, MessageSquare } from 'lucide-react';
 import { TonIcon } from './icons/index.js';
 import { NcIcon } from './icons/index.js';
 import { UserProfile } from '../types/index.js';
@@ -177,6 +177,23 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <span className="font-bold text-white">{user.referralCount} miners</span>
           </div>
         )}
+
+        {/* Direct Message Admin / Support Button */}
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            window.dispatchEvent(
+              new CustomEvent('open-notification-center', {
+                detail: { tab: user.isAdmin ? 'inbox' : 'compose' },
+              })
+            );
+          }}
+          className="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98"
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>{user.isAdmin ? 'Open Admin Notifications Inbox' : 'Message Admin / Support'}</span>
+        </button>
 
         {/* Legal & Compliance Links */}
         <div className="pt-2 border-t border-white/10 flex items-center justify-center gap-3 text-[11px] font-mono text-slate-400">
