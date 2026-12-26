@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { ActiveGameType } from '../types/index.js';
 import { GameHub } from '../components/games/GameHub.js';
@@ -61,10 +62,10 @@ export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) =>
 
   if (activeGame !== null) {
     const isCanvasFull = activeGame === 'game_archery' || activeGame === 'game_candy';
-    return (
-      <div className="fixed inset-0 z-[100] w-screen h-[100dvh] bg-slate-950 text-white flex flex-col overflow-hidden">
+    return createPortal(
+      <div className="fixed inset-0 z-[9990] w-full h-[var(--tma-viewport-height,100dvh)] bg-[#060911] text-white flex flex-col overflow-hidden">
         {/* Always-Visible Full-Screen Exit / Back Bar */}
-        <div className="shrink-0 w-full flex items-center justify-between px-3 py-2 bg-slate-950/95 backdrop-blur-md border-b border-white/10 z-[110]">
+        <div className="shrink-0 w-full flex items-center justify-between px-3 pb-2 bg-slate-950/95 backdrop-blur-md border-b border-white/10 z-[110] tma-header">
           <button
             type="button"
             onClick={handleBackToHub}
@@ -120,6 +121,7 @@ export const GamePage: React.FC<GamePageProps> = ({ onGameFinished, userId }) =>
           </div>
         )}
       </div>
+    , document.body
     );
   }
 
