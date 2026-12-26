@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import WebApp from '@twa-dev/sdk';
 import {
   Bell,
@@ -211,13 +212,13 @@ const NotificationCenterModal: React.FC<ModalProps> = ({
     setTimeout(() => setCopiedId(null), 1500);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-3"
+      className="fixed inset-0 bg-black/85 backdrop-blur-md z-[9999] flex items-center justify-center p-3"
       onClick={onClose}
     >
       <div
-        className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-3xl w-full max-w-md max-h-[86vh] flex flex-col text-slate-100 shadow-2xl overflow-hidden"
+        className="bg-[#0B1120] border border-white/15 rounded-3xl w-full max-w-md max-h-[84dvh] flex flex-col text-slate-100 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between bg-slate-950/60">
@@ -519,6 +520,7 @@ const NotificationCenterModal: React.FC<ModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
