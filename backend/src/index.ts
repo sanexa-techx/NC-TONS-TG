@@ -166,6 +166,10 @@ app.use('/api/membership', membershipRouter);
 import notionRouter from './routes/notion.js';
 app.use('/api/notion', notionRouter);
 
+// In-App Notifications & Player-to-Admin Messaging
+import notificationsRouter from './routes/notifications.js';
+app.use('/api/notifications', notificationsRouter);
+
 // Real-time Online Telemetry
 app.get('/api/stats/online', getOnlineStats);
 app.post('/api/stats/ping', pingOnlineStatus);
@@ -243,4 +247,3 @@ async function startServer() {
 }
 
 startServer();
-
