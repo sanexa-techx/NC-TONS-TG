@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Globe, Check, X } from 'lucide-react';
 import { useLanguage, detectSystemLanguage } from '../i18n/LanguageContext.js';
 import { LanguagePreference, TRANSLATIONS } from '../i18n/translations.js';
@@ -22,9 +23,9 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({ isOpen
 
   const detected = TRANSLATIONS[detectSystemLanguage()].nativeName;
 
-  return (
-    <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="w-full max-w-sm bg-slate-900 border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+  return createPortal(
+    <div className="fixed inset-0 z-[9995] bg-black/85 backdrop-blur-md flex items-center justify-center p-3" onClick={onClose}>
+      <div className="w-full max-w-sm max-h-[85dvh] overflow-y-auto bg-[#0B1120] border border-white/15 rounded-3xl p-4 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Globe size={17} className="text-cyan-400" />
@@ -59,6 +60,7 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({ isOpen
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
