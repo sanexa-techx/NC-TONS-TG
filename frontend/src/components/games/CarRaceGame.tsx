@@ -479,7 +479,7 @@ export const CarRaceGame: React.FC<CarRaceGameProps> = ({ onBack, onFinished, us
                 ref={canvasRef}
                 width={320}
                 height={380}
-                className="block touch-none"
+                className="block touch-none rounded-2xl border border-cyan-400/30 shadow-[0_0_24px_rgba(34,211,238,0.16)] max-w-full"
               />
             </div>
 
