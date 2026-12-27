@@ -315,7 +315,7 @@ export const GameHub: React.FC<GameHubProps> = ({ onSelectGame, userId, onQuestC
           const stars = Math.min(3, Math.max(0, best?.stars || 0));
           const maxNc = Math.round(g.baseNc * 2.2);
           return (
-            <div key={g.id} className="obsidian-card rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2">
+            <div key={g.id} className="obsidian-card rounded-2xl p-3 border border-white/10 hover:border-cyan-400/45 transition-all duration-200 flex flex-col justify-between gap-2 shadow-lg shadow-black/40">
               <div className="flex items-start justify-between gap-1.5">
                 <GameLogo id={g.id} />
                 <span className="text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold text-right leading-tight">
@@ -338,7 +338,7 @@ export const GameHub: React.FC<GameHubProps> = ({ onSelectGame, userId, onQuestC
                 <span className="text-[10px] font-mono text-emerald-400 font-bold">Up to +{maxNc} NC</span>
                 <button
                   onClick={() => handlePlay(g.id)}
-                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-[10px] font-black tracking-wide shadow-md shadow-blue-600/30 active:scale-95 transition cursor-pointer"
                 >
                   Play
                 </button>

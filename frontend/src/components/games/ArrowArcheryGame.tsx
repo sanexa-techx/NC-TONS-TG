@@ -316,7 +316,7 @@ export const ArrowArcheryGame: React.FC<Props> = ({ onBack, onFinished, userId }
         </div>
       </div>
       <div className="flex-1 flex flex-col p-3 gap-2.5 max-w-md w-full mx-auto">
-        <canvas ref={canvasRef} className="w-full flex-1 rounded-2xl border border-white/15 touch-none shadow-2xl" />
+        <canvas ref={canvasRef} className="w-full flex-1 min-h-0 rounded-2xl border border-cyan-400/25 touch-none shadow-[0_0_24px_rgba(34,211,238,0.12)]" />
         {gameOver ? (
           <button onClick={handleClaim} disabled={submitting} className="w-full py-3.5 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm uppercase cursor-pointer">
             {submitting ? 'Claiming...' : `Claim Reward (Score ${score})`}

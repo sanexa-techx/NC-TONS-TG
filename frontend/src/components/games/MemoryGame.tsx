@@ -301,7 +301,7 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({ onBack, onFinished, user
       {(gameState === 'playing' || gameState === 'won' || gameState === 'lost') && (
         <div className="w-full flex flex-col items-center">
           {/* 12-Card Grid (4 columns x 3 rows) */}
-          <div className="grid grid-cols-4 gap-2.5 w-full max-w-sm">
+          <div className="grid grid-cols-4 gap-2 w-full max-w-[340px] mx-auto touch-manipulation">
             {cards.map((card, idx) => {
               const showFace = card.isFlipped || card.isMatched;
               return (

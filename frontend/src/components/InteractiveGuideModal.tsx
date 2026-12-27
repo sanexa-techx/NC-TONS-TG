@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { X, ChevronLeft, ChevronRight, Sparkles, Pickaxe, Gamepad2, Target, Users, Wallet, Globe } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, ChevronLeft, ChevronRight, Sparkles, Pickaxe, Gamepad2, Target, Users, Wallet, Globe, Bell, MessageSquare } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 import { LanguagePreference } from '../i18n/translations.js';
 import { NavTab } from './Navbar.js';
+import { ANNOUNCE_MESSAGES_KEY } from './FeatureAnnouncementModal.js';
 
 export const GUIDE_SEEN_KEY = 'nc_gram_guide_seen_v1';
 
@@ -12,7 +14,7 @@ interface InteractiveGuideModalProps {
   onNavigateTab: (tab: NavTab) => void;
 }
 
-const STEP_ICONS = [Sparkles, Pickaxe, Gamepad2, Target, Users, Wallet];
+const STEP_ICONS = [Sparkles, Pickaxe, Gamepad2, Target, Users, Wallet, Bell];
 
 export const InteractiveGuideModal: React.FC<InteractiveGuideModalProps> = ({ isOpen, onClose, onNavigateTab }) => {
   const { t, preference, setPreference } = useLanguage();
@@ -27,16 +29,19 @@ export const InteractiveGuideModal: React.FC<InteractiveGuideModalProps> = ({ is
   if (!isOpen) return null;
 
   const handleFinish = () => {
-    try { localStorage.setItem(GUIDE_SEEN_KEY, '1'); } catch {}
+    try {
+      localStorage.setItem(GUIDE_SEEN_KEY, '1');
+      localStorage.setItem(ANNOUNCE_MESSAGES_KEY, '1');
+    } catch {}
     onNavigateTab('mining');
     onClose();
   };
 
   const progressPct = Math.round(((stepIdx + 1) / steps.length) * 100);
 
-  return (
-    <div className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 pb-20 sm:pb-4">
-      <div dir={t.dir} className="w-full max-w-md bg-slate-900 border-2 border-cyan-400/50 rounded-3xl p-4 shadow-[0_0_40px_rgba(34,211,238,0.28)] space-y-3.5">
+  return createPortal(
+    <div className="fixed inset-0 z-[9995] bg-black/85 backdrop-blur-md flex items-center justify-center p-3">
+      <div dir={t.dir} className="w-full max-w-md max-h-[85dvh] overflow-y-auto bg-[#0B1120] border-2 border-cyan-400/50 rounded-3xl p-4 shadow-[0_0_40px_rgba(34,211,238,0.28)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-cyan-300"><Icon size={17} /></div>
@@ -61,6 +66,19 @@ export const InteractiveGuideModal: React.FC<InteractiveGuideModalProps> = ({ is
           <h3 className="text-base font-black text-white leading-snug">{current.title}</h3>
           <p className="text-xs text-slate-300 leading-relaxed">{current.body}</p>
           <div className="p-2 rounded-xl bg-emerald-950/50 border border-emerald-400/30 text-[11px] text-emerald-300">💡 {current.tip}</div>
+          {stepIdx === steps.length - 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                handleFinish();
+                window.dispatchEvent(new CustomEvent('open-notification-center', { detail: { tab: 'compose' } }));
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/45 text-blue-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+            >
+              <MessageSquare size={14} />
+              <span>Open Notifications &amp; Message Admin</span>
+            </button>
+          )}
         </div>
         <div className="flex items-center justify-center gap-1.5">
           {steps.map((_, i) => (<button key={i} type="button" onClick={() => setStepIdx(i)} className={`h-1.5 rounded-full transition-all ${i === stepIdx ? 'w-6 bg-cyan-400' : 'w-1.5 bg-slate-700 hover:bg-slate-500'}`} />))}
@@ -78,6 +96,7 @@ export const InteractiveGuideModal: React.FC<InteractiveGuideModalProps> = ({ is
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

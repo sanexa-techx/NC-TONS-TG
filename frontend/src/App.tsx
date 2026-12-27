@@ -23,6 +23,7 @@ import ForceJoinGate, { ChannelItem } from './components/ForceJoinGate.js';
 import { useLanguage } from './i18n/LanguageContext.js';
 import { LanguagePickerModal } from './components/LanguagePickerModal.js';
 import { InteractiveGuideModal, GUIDE_SEEN_KEY } from './components/InteractiveGuideModal.js';
+import { FeatureAnnouncementModal, ANNOUNCE_MESSAGES_KEY } from './components/FeatureAnnouncementModal.js';
 const KNOWN_ADMIN_IDS = ['123456789', '7859846205', '7717683661'];
 
 export const App: React.FC = () => {
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
   const [dailyModalOpen, setDailyModalOpen] = useState<boolean>(false);
   const [langModalOpen, setLangModalOpen] = useState<boolean>(false);
   const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const [announceOpen, setAnnounceOpen] = useState<boolean>(false);
   const { resolvedLang } = useLanguage();
 
   useEffect(() => {
@@ -63,6 +65,8 @@ export const App: React.FC = () => {
       try {
         if (!localStorage.getItem(GUIDE_SEEN_KEY)) {
           setGuideOpen(true);
+        } else if (!localStorage.getItem(ANNOUNCE_MESSAGES_KEY)) {
+          setAnnounceOpen(true);
         }
       } catch {}
     }
@@ -322,6 +326,7 @@ export const App: React.FC = () => {
         {/* Obsidian Glass Full-Screen Ad Overlay Modal (5s Countdown Fallback) */}
         <LanguagePickerModal isOpen={langModalOpen} onClose={() => setLangModalOpen(false)} />
         <InteractiveGuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} onNavigateTab={handleTabChange} />
+        <FeatureAnnouncementModal isOpen={announceOpen} isAdmin={Boolean(user?.isAdmin)} onClose={() => setAnnounceOpen(false)} />
         <AdOverlayModal />
       </div>
     </TonConnectUIProvider>
