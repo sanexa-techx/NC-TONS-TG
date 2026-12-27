@@ -169,7 +169,7 @@ export const CandyCrushGame: React.FC<Props> = ({ onBack, onFinished, userId }) 
           <span className="font-mono text-xs text-emerald-300 font-bold">{moves}m · {score}/600</span>
         </div>
       </div>
-      <div className="flex-1 flex flex-col items-center justify-center p-4 gap-3 max-w-md w-full mx-auto relative">
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-3 gap-2.5 max-w-md w-full mx-auto relative">
         <div className="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden border border-white/10">
           <div className="h-full bg-gradient-to-r from-pink-500 via-purple-400 to-emerald-400 transition-all duration-300" style={{ width: `${Math.min(100, (score / 600) * 100)}%` }} />
         </div>
@@ -179,7 +179,7 @@ export const CandyCrushGame: React.FC<Props> = ({ onBack, onFinished, userId }) 
               {popup}
             </div>
           )}
-          <div className="grid grid-cols-7 gap-1.5 w-full h-full">
+          <div className="grid grid-cols-7 gap-1.5 w-full max-w-[350px] aspect-square max-h-[58dvh] mx-auto p-2 rounded-2xl bg-slate-900/80 border border-pink-400/25 shadow-[0_0_24px_rgba(236,72,153,0.14)] touch-none">
             {board.map((cIdx, idx) => {
               const c = CANDIES[cIdx] || CANDIES[0];
               const isSel = selected === idx;
