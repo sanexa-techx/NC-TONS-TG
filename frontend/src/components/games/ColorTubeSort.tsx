@@ -451,7 +451,7 @@ export const ColorTubeSort: React.FC<GameProps> = ({
       {/* Tubes Flasks Grid */}
       {!loadingSession && (
         <div className="my-auto py-6">
-          <div className="grid grid-cols-3 gap-y-6 gap-x-4 px-2 place-items-center">
+          <div className="grid grid-cols-3 gap-y-4 gap-x-3 px-2 place-items-center">
             {tubes.map((tube, idx) => {
               const isSelected = selectedTube === idx;
               const isFullUniform = tube.length === 4 && tube.every((c) => c === tube[0]);
@@ -518,8 +518,8 @@ export const ColorTubeSort: React.FC<GameProps> = ({
 
       {/* Time's Up Defeat Modal */}
       {isTimeUp && !hasWon && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900/95 border border-red-500/30 rounded-3xl w-full max-w-sm p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[9995] flex items-center justify-center p-3">
+          <div className="bg-[#0B1120] border border-red-500/40 rounded-3xl w-full max-w-sm p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95">
             <div className="w-16 h-16 rounded-full bg-red-500/20 border border-red-500/40 flex items-center justify-center mx-auto text-red-400">
               <Timer className="w-8 h-8 animate-pulse text-red-400" />
             </div>
@@ -571,8 +571,8 @@ export const ColorTubeSort: React.FC<GameProps> = ({
 
       {/* Win Celebration Modal */}
       {hasWon && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900/95 border border-emerald-500/30 rounded-3xl w-full max-w-sm p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[9995] flex items-center justify-center p-3">
+          <div className="bg-[#0B1120] border border-emerald-500/40 rounded-3xl w-full max-w-sm p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95">
             <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto text-emerald-400">
               <Trophy className="w-8 h-8" />
             </div>
