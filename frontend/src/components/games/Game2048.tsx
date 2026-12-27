@@ -436,7 +436,7 @@ export const Game2048: React.FC<Game2048Props> = ({ onBack, onFinished, userId }
             <div
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
-              className="w-full max-w-sm aspect-square p-2.5 rounded-2xl bg-cyber-bg/90 border-2 border-cyber-border shadow-2xl grid grid-cols-4 gap-2 touch-none relative"
+              className="w-full max-w-[340px] aspect-square p-2 rounded-2xl bg-slate-950/90 border-2 border-cyan-400/35 shadow-[0_0_24px_rgba(34,211,238,0.14)] grid grid-cols-4 gap-2 touch-none relative"
             >
               {board.map((row, r) =>
                 row.map((val, c) => {
