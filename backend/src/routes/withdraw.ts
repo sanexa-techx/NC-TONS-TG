@@ -86,7 +86,9 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   const requiredFriends = stage === 1 ? 3 : stage === 2 ? 5 : 0;
   const isFreeForever = priorWithdrawals >= 2;
 
+  await client.query("ALTER TABLE user_devices ADD COLUMN IF NOT EXISTS install_id VARCHAR(64) DEFAULT NULL");
   const inviterHashes = new Set<string>();
+  const inviterInstalls = new Set<string>();
   const inviterIps = new Set<string>();
 
   const inviterRes = await client.query(
@@ -98,11 +100,12 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   }
 
   const inviterDevicesRes = await client.query(
-    `SELECT device_hash, ip_address FROM user_devices WHERE user_id = $1`,
+    `SELECT device_hash, install_id, ip_address FROM user_devices WHERE user_id = $1`,
     [uid]
   );
   for (const row of inviterDevicesRes.rows) {
-    if (row.device_hash) inviterHashes.add(String(row.device_hash));
+    if (row.device_hash && !String(row.device_hash).startsWith('nohash:')) inviterHashes.add(String(row.device_hash));
+    if (row.install_id) inviterInstalls.add(String(row.install_id));
     if (row.ip_address) inviterIps.add(String(row.ip_address));
   }
 
@@ -117,34 +120,38 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   );
   const referredUsers = referredRes.rows;
 
-  const devicesByUser = new Map<string, { hashes: string[]; ips: string[] }>();
+  const devicesByUser = new Map<string, { hashes: string[]; installs: string[]; ips: string[] }>();
   if (referredUsers.length > 0) {
     const refIds = referredUsers.map((u: any) => u.id);
     const refDevicesRes = await client.query(
-      `SELECT user_id::TEXT as user_id, device_hash, ip_address FROM user_devices WHERE user_id = ANY($1::BIGINT[])`,
+      `SELECT user_id::TEXT as user_id, device_hash, install_id, ip_address FROM user_devices WHERE user_id = ANY($1::BIGINT[])`,
       [refIds]
     );
     for (const row of refDevicesRes.rows) {
       const key = String(row.user_id);
-      if (!devicesByUser.has(key)) devicesByUser.set(key, { hashes: [], ips: [] });
+      if (!devicesByUser.has(key)) devicesByUser.set(key, { hashes: [], installs: [], ips: [] });
       const entry = devicesByUser.get(key)!;
-      if (row.device_hash) entry.hashes.push(String(row.device_hash));
+      if (row.device_hash && !String(row.device_hash).startsWith('nohash:')) entry.hashes.push(String(row.device_hash));
+      if (row.install_id) entry.installs.push(String(row.install_id));
       if (row.ip_address) entry.ips.push(String(row.ip_address));
     }
   }
 
   const seenHashes = new Set<string>();
+  const seenInstalls = new Set<string>();
   const seenIps = new Set<string>();
   let validFriends = 0;
   let rejectedMultiAccounts = 0; let inactiveFriends = 0;
 
   for (const friend of referredUsers) { if (!friend.is_active_friend) { inactiveFriends += 1; continue; }
     const friendHashes = new Set<string>();
+    const friendInstalls = new Set<string>();
     const friendIps = new Set<string>();
     if (friend.primary_device_hash) friendHashes.add(String(friend.primary_device_hash));
     const devEntry = devicesByUser.get(String(friend.id));
     if (devEntry) {
       for (const h of devEntry.hashes) friendHashes.add(h);
+      for (const inst of devEntry.installs) friendInstalls.add(inst);
       for (const ip of devEntry.ips) friendIps.add(ip);
     }
 
@@ -154,6 +161,14 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
       if (inviterHashes.has(h) || seenHashes.has(h)) {
         isMulti = true;
         break;
+      }
+    }
+    if (!isMulti) {
+      for (const inst of friendInstalls) {
+        if (inviterInstalls.has(inst) || seenInstalls.has(inst)) {
+          isMulti = true;
+          break;
+        }
       }
     }
     if (!isMulti) {
@@ -170,6 +185,7 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
     } else {
       validFriends += 1;
       for (const h of friendHashes) seenHashes.add(h);
+      for (const inst of friendInstalls) seenInstalls.add(inst);
       for (const ip of friendIps) seenIps.add(ip);
     }
   }

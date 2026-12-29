@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../../services/api.js';
 import {
   Loader2, RefreshCw, AlertTriangle, Ban, MessageSquare,
-  Snowflake, Flame, Send, X, Crown, Users, Calendar, ChevronDown, ChevronUp, Search
+  Snowflake, Flame, Send, X, Crown, Users, Calendar, ChevronDown, ChevronUp, Search, Link2, Bot
 } from 'lucide-react';
 
 const formatOnlineDuration = (totalSec?: number) => {
@@ -50,7 +50,7 @@ const DM_TEMPLATES = [
 export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'error'; text: string }) => void }> = ({ onFeedback }) => {
   const [summary, setSummary] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
-  const [filter, setFilter] = useState<'all' | 'online' | 'referrers' | 'all_free' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
+  const [filter, setFilter] = useState<'all' | 'online' | 'referrers' | 'bot_emu' | 'all_free' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -61,6 +61,9 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   const [expandedRefId, setExpandedRefId] = useState<string | null>(null);
   const [refCache, setRefCache] = useState<Record<string, any[]>>({});
   const [loadingRefId, setLoadingRefId] = useState<string | null>(null);
+  const [expandedLinkId, setExpandedLinkId] = useState<string | null>(null);
+  const [linkCache, setLinkCache] = useState<Record<string, any[]>>({});
+  const [loadingLinkId, setLoadingLinkId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,6 +72,7 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
       setSummary(res.summary || null);
       setPlayers(res.players || []);
       setRefCache({});
+      setLinkCache({});
     } catch (err) {
       onFeedback({ type: 'error', text: (err as Error).message || 'Failed to load players' });
     } finally {
@@ -93,6 +97,24 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
       onFeedback({ type: 'error', text: (err as Error).message || 'Failed to load referred accounts' });
     } finally {
       setLoadingRefId(null);
+    }
+  };
+
+  const toggleLinked = async (playerId: string) => {
+    if (expandedLinkId === playerId) {
+      setExpandedLinkId(null);
+      return;
+    }
+    setExpandedLinkId(playerId);
+    if (linkCache[playerId]) return;
+    setLoadingLinkId(playerId);
+    try {
+      const res = await api.getAdminPlayerLinkedAccounts(playerId);
+      setLinkCache((prev) => ({ ...prev, [playerId]: res.linked || [] }));
+    } catch (err) {
+      onFeedback({ type: 'error', text: (err as Error).message || 'Failed to load linked accounts' });
+    } finally {
+      setLoadingLinkId(null);
     }
   };
 
@@ -196,6 +218,8 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   const visible = players.filter((p) => {
     if (filter === 'red' || filter === 'yellow' || filter === 'green') {
       if (p.flag !== filter) return false;
+    } else if (filter === 'bot_emu') {
+      if (!p.isBotOrEmu) return false;
     } else if (filter === 'referrers') {
       if ((p.referralCount || 0) <= 0) return false;
     } else if (filter === 'all_free') {
@@ -254,6 +278,7 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
           ['all', 'All'],
           ['online', '● Online'],
           ['referrers', '👥 Referrers'],
+          ['bot_emu', `🤖 Bot/Emu${summary?.botEmu ? ` (${summary.botEmu})` : ''}`],
           ['all_free', '👑 All Free'],
           ['red', '🔴 Multi-Acct'],
           ['yellow', '🟡 Same Net'],
@@ -322,6 +347,10 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
             const isExpanded = expandedRefId === p.id;
             const refList = refCache[p.id] || [];
             const isLoadingRefs = loadingRefId === p.id;
+            const hasLinked = (p.deviceAccounts > 1 || p.ipAccounts > 1 || p.sharedWalletAccounts > 0);
+            const isLinkedExpanded = expandedLinkId === p.id;
+            const linkedList = linkCache[p.id] || [];
+            const isLoadingLinked = loadingLinkId === p.id;
 
             return (
               <div key={p.id} className="p-3 rounded-xl bg-slate-900/80 border border-white/10 space-y-2">
@@ -338,6 +367,8 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                   {p.isVerified && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">✓ Wallet</span>}
                   {p.isAllFree && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/50 font-mono font-bold">👑 ALL FREE</span>}
                   {p.isPayoutFrozen && <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono font-bold">❄️ FROZEN</span>}
+                  {p.isBotOrEmu && <span className="text-[9px] px-1.5 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50 font-mono font-bold inline-flex items-center gap-0.5"><Bot size={9} /> BOT/EMU</span>}
+                  {Number(p.riskScore || 0) >= 40 && <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono font-bold">Risk {p.riskScore}</span>}
                   {p.isBanned && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
                 </div>
 
@@ -503,6 +534,96 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                       </div>
                     )}
                   </div>
+                )}
+
+                {hasLinked && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleLinked(p.id)}
+                      className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-between border transition-colors ${
+                        isLinkedExpanded
+                          ? 'bg-rose-500/25 border-rose-400/50 text-rose-100'
+                          : 'bg-rose-500/15 border-rose-500/35 text-rose-200 hover:bg-rose-500/25'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Link2 size={12} />
+                        Same Device / IP Accounts ({Math.max(p.deviceAccounts - 1, p.ipAccounts - 1, p.sharedWalletAccounts, 0)})
+                      </span>
+                      {isLinkedExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    </button>
+
+                    {isLinkedExpanded && (
+                      <div className="rounded-xl bg-slate-950/90 border border-rose-500/30 p-2.5 space-y-2">
+                        <div className="text-[10px] font-mono text-rose-300 border-b border-white/10 pb-1.5">
+                          LINKED ACCOUNTS FOR {p.firstName || p.id}
+                        </div>
+                        {isLoadingLinked ? (
+                          <div className="py-4 flex justify-center">
+                            <Loader2 size={16} className="animate-spin text-rose-400" />
+                          </div>
+                        ) : linkedList.length === 0 ? (
+                          <div className="py-3 text-center text-[11px] font-mono text-slate-500">
+                            No linked accounts found.
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                            {linkedList.map((lk: any) => (
+                              <div key={lk.id} className="p-2 rounded-lg bg-slate-900/90 border border-white/10 space-y-1">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${lk.isOnline ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+                                  <span className="text-[11px] font-bold text-white truncate">
+                                    {lk.firstName || 'Player'} {lk.username ? `(@${lk.username})` : ''}
+                                  </span>
+                                  {lk.sameInstallId && <span className="text-[9px] px-1 py-0.5 rounded bg-red-600/30 border border-red-400/50 text-red-200 font-mono font-bold">📱 Same Phone</span>}
+                                  {lk.sameDeviceHash && <span className="text-[9px] px-1 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-red-300 font-mono font-bold">🖥️ Same Hardware</span>}
+                                  {lk.sameWallet && <span className="text-[9px] px-1 py-0.5 rounded bg-orange-500/25 border border-orange-400/50 text-orange-200 font-mono font-bold">💳 Same Wallet</span>}
+                                  {lk.sameIp && <span className="text-[9px] px-1 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono font-bold">🌐 Same IP</span>}
+                                  {lk.isBotOrEmu && <span className="text-[9px] px-1 py-0.5 rounded bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold">🤖 Bot/Emu</span>}
+                                  {lk.isBanned && <span className="text-[9px] px-1 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
+                                </div>
+                                <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
+                                  <span>ID: {lk.id}</span>
+                                  <span>•</span>
+                                  <span>Joined: {formatJoinedDate(lk.joinedAt)}</span>
+                                  <span>•</span>
+                                  <span>Risk: {lk.riskScore}</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
+                                  <div className="text-[10px] font-mono text-slate-300 flex items-center gap-2.5 flex-wrap">
+                                    <span>GRAM: <strong className="text-blue-300">{lk.tonBalance}</strong></span>
+                                    <span>MINED: <strong className="text-emerald-300">{lk.minedNcBalance}</strong></span>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSearch(String(lk.id))}
+                                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-[9px] font-mono flex items-center gap-1"
+                                    >
+                                      <Search size={9} /> Inspect
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={actingId === lk.id}
+                                      onClick={() => toggleBan(lk.id, lk.firstName || lk.id, Boolean(lk.isBanned))}
+                                      className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${
+                                        lk.isBanned
+                                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                          : 'bg-red-500/15 border-red-500/40 text-red-300'
+                                      }`}
+                                    >
+                                      {lk.isBanned ? 'Unban' : 'Ban'}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <div className="grid grid-cols-4 gap-1.5">
