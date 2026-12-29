@@ -91,17 +91,15 @@ export function checkAutomation(webglRenderer = ""): boolean {
     const isHeadlessUa = /headlesschrome|playwright|puppeteer|selenium|phantomjs/i.test(ua);
     const isEmulatorGpu = EMULATOR_GPU_RE.test(webglRenderer);
     return Boolean(
-      nav.webdriver ||
+      nav.webdriver === true ||
       isHeadlessUa ||
       isEmulatorGpu ||
       window.document.documentElement.getAttribute("webdriver") ||
-      (nav.__proto__ && Object.prototype.hasOwnProperty.call(nav.__proto__, "webdriver")) ||
       win._phantom ||
       win.callPhantom ||
       win.__nightmare ||
       win.domAutomation ||
-      win.domAutomationController ||
-      (nav.plugins && nav.plugins.length === 0 && !/mobile|android|iphone|ipad/i.test(ua))
+      win.domAutomationController
     );
   } catch (_) {
     return false;
@@ -207,7 +205,7 @@ export function getCachedFingerprint(): DeviceFingerprint | null {
         installId,
         canvasHash: sessionStorage.getItem("nc_canvas_hash") || "unknown",
         webglRenderer,
-        isAutomation: sessionStorage.getItem("nc_is_automation") === "true" || checkAutomation(webglRenderer),
+        isAutomation: checkAutomation(webglRenderer),
       };
       return cachedFingerprint;
     }

@@ -15,6 +15,21 @@ async function ensureInstallIdColumn(client: any) {
   try {
     await client.query("ALTER TABLE user_devices ADD COLUMN IF NOT EXISTS install_id VARCHAR(64) DEFAULT NULL");
     await client.query("CREATE INDEX IF NOT EXISTS idx_user_devices_install ON user_devices(install_id)");
+    // One-time cleanup: clear false-positive is_emulator/risk_score caused by legacy Navigator.prototype.webdriver check
+    await client.query(
+      `UPDATE user_devices
+       SET is_emulator = FALSE
+       WHERE is_emulator = TRUE
+         AND COALESCE(user_agent, '') !~* '(python-requests|curl/|wget/|axios/|node-fetch|go-http-client|headlesschrome|playwright|puppeteer|selenium|phantomjs|scrapy|httpclient)'
+         AND COALESCE(webgl_renderer, '') !~* '(swiftshader|llvmpipe|mesa offscreen|basic render driver|bluestacks|nox|ldplayer|genymotion|android sdk built for x86|goldfish|ranchu|vmware|qemu|vbox)'`
+    );
+    await client.query(
+      `UPDATE users u
+       SET risk_score = 0
+       WHERE u.risk_score = 60
+         AND NOT COALESCE(u.is_banned, FALSE)
+         AND NOT EXISTS (SELECT 1 FROM user_devices ud WHERE ud.user_id = u.id AND COALESCE(ud.is_emulator, FALSE))`
+    );
     installIdSchemaEnsured = true;
   } catch (err: any) {
     console.warn("[Anti-Fraud] install_id schema note:", err?.message);
@@ -105,7 +120,7 @@ export async function antiFraudCheck(req: Request, res: Response, next: NextFunc
     const isBotUa = BOT_UA_RE.test(userAgent);
     const isEmulatorGpu = EMULATOR_GPU_RE.test(webglRenderer);
     const missingFingerprintOnMutation = req.method !== "GET" && !rawDeviceHash && !installId;
-    const isBotOrEmu = isAutomationHeader || isBotUa || isEmulatorGpu || missingFingerprintOnMutation;
+    const isBotOrEmu = isAutomationHeader || isBotUa || isEmulatorGpu;
 
     if (isAutomationHeader || isBotUa || isEmulatorGpu) {
       calculatedRisk += 60;
@@ -138,7 +153,7 @@ export async function antiFraudCheck(req: Request, res: Response, next: NextFunc
          last_seen = NOW(),
          ip_address = EXCLUDED.ip_address,
          install_id = COALESCE(EXCLUDED.install_id, user_devices.install_id),
-         is_emulator = user_devices.is_emulator OR EXCLUDED.is_emulator`,
+         is_emulator = EXCLUDED.is_emulator`,
       [
         userId,
         effectiveDeviceHash,
