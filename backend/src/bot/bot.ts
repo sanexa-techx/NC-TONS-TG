@@ -441,14 +441,15 @@ export function registerMasterBotHandlers(b: Telegraf) {
           [userId, JSON.stringify({ referrerId })]
         );
       } else {
-        await client.query(
+        const insUser = await client.query(
           `INSERT INTO users (id, first_name, username, nc_balance, referred_by)
            VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (id) DO NOTHING`,
+           ON CONFLICT (id) DO NOTHING
+           RETURNING id`,
           [userId, firstName, username, starterNc, referrerId]
         );
 
-        if (referrerId) {
+        if (referrerId && insUser.rows.length > 0) {
           const refCheck = await client.query("SELECT id FROM users WHERE id = $1", [referrerId]);
           if (refCheck.rows.length > 0) {
             await client.query(
