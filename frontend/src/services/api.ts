@@ -134,6 +134,7 @@ export function getAuthHeaders(): Record<string, string> {
   const fp = getCachedFingerprint();
   if (fp) {
     headers['X-Device-Hash'] = sanitizeHeader(fp.deviceHash);
+    headers['X-Install-Id'] = sanitizeHeader(fp.installId);
     headers['X-Canvas-Hash'] = sanitizeHeader(fp.canvasHash);
     headers['X-Webgl-Renderer'] = sanitizeHeader(fp.webglRenderer);
     headers['X-Is-Automation'] = String(fp.isAutomation);
@@ -821,7 +822,14 @@ async getAdminPlayerReferrals(userId: string): Promise<{ referrerId: string; tot
   return handleResponse(res);
 },
 
-async refillArcadeTickets(userId?: string | number): Promise<any> {
+async getAdminPlayerLinkedAccounts(userId: string): Promise<{ userId: string; totalLinked: number; linked: any[] }> {
+    const res = await fetch(`/api/admin/players/${userId}/linked`, {
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
+  async refillArcadeTickets(userId?: string | number): Promise<any> {
   const id = userId || getDetectedUser()?.id;
   const res = await fetch('/api/games/refill-ad', {
     method: 'POST',
