@@ -813,7 +813,7 @@ async setAdminPlayerAllFree(userId: string, isAllFree: boolean): Promise<any> {
   return handleResponse(res);
 },
 
-async getArcadeStatus(userId?: string | number): Promise<any> {
+async getAdminPlayerReferrals(userId: string): Promise<{ referrerId: string; totalReferrals: number; referrals: any[] }> { const res = await fetch(`/api/admin/players/${userId}/referrals`, { headers: getAuthHeaders(), }); return handleResponse(res); }, async getArcadeStatus(userId?: string | number): Promise<any> {
   const id = userId || getDetectedUser()?.id;
   const res = await fetch(`/api/games/status${id ? '?userId=' + id : ''}`, {
     headers: getAuthHeaders(),
