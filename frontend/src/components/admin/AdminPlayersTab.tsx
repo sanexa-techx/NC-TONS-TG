@@ -1,6 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../../services/api.js';
-import { Loader2, RefreshCw, AlertTriangle, Ban, MessageSquare, Snowflake, Flame, Send, X, Crown } from 'lucide-react';
+import {
+  Loader2, RefreshCw, AlertTriangle, Ban, MessageSquare,
+  Snowflake, Flame, Send, X, Crown, Users, Calendar, ChevronDown, ChevronUp, Search
+} from 'lucide-react';
 
 const formatOnlineDuration = (totalSec?: number) => {
   const s = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -22,6 +25,13 @@ const formatLastOnline = (ts?: string | number | null) => {
   return d.toLocaleDateString();
 };
 
+const formatJoinedDate = (ts?: string | number | null) => {
+  if (!ts) return 'Unknown';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return 'Unknown';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
 const DM_TEMPLATES = [
   {
     label: 'Payout Sent',
@@ -40,7 +50,7 @@ const DM_TEMPLATES = [
 export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'error'; text: string }) => void }> = ({ onFeedback }) => {
   const [summary, setSummary] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
-  const [filter, setFilter] = useState<'all' | 'online' | 'all_free' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
+  const [filter, setFilter] = useState<'all' | 'online' | 'referrers' | 'all_free' | 'red' | 'yellow' | 'frozen' | 'green'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -48,12 +58,17 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   const [dmText, setDmText] = useState('');
   const [sendingDm, setSendingDm] = useState(false);
 
+  const [expandedRefId, setExpandedRefId] = useState<string | null>(null);
+  const [refCache, setRefCache] = useState<Record<string, any[]>>({});
+  const [loadingRefId, setLoadingRefId] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.getAdminPlayers();
       setSummary(res.summary || null);
       setPlayers(res.players || []);
+      setRefCache({});
     } catch (err) {
       onFeedback({ type: 'error', text: (err as Error).message || 'Failed to load players' });
     } finally {
@@ -62,6 +77,24 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   }, [onFeedback]);
 
   useEffect(() => { load(); }, [load]);
+
+  const toggleReferrals = async (playerId: string) => {
+    if (expandedRefId === playerId) {
+      setExpandedRefId(null);
+      return;
+    }
+    setExpandedRefId(playerId);
+    if (refCache[playerId]) return;
+    setLoadingRefId(playerId);
+    try {
+      const res = await api.getAdminPlayerReferrals(playerId);
+      setRefCache((prev) => ({ ...prev, [playerId]: res.referrals || [] }));
+    } catch (err) {
+      onFeedback({ type: 'error', text: (err as Error).message || 'Failed to load referred accounts' });
+    } finally {
+      setLoadingRefId(null);
+    }
+  };
 
   const sendDm = async () => {
     if (!dmTarget || !dmText.trim()) return;
@@ -163,6 +196,8 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
   const visible = players.filter((p) => {
     if (filter === 'red' || filter === 'yellow' || filter === 'green') {
       if (p.flag !== filter) return false;
+    } else if (filter === 'referrers') {
+      if ((p.referralCount || 0) <= 0) return false;
     } else if (filter === 'all_free') {
       if (!p.isAllFree) return false;
     } else if (filter === 'online') {
@@ -171,7 +206,7 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
       if (!p.isPayoutFrozen) return false;
     }
     if (q) {
-      const hay = `${p.id ?? ''} ${p.firstName ?? ''} ${p.username ?? ''}`.toLowerCase();
+      const hay = `${p.id ?? ''} ${p.firstName ?? ''} ${p.username ?? ''} ${p.referredBy ?? ''}`.toLowerCase();
       return hay.includes(q);
     }
     return true;
@@ -210,7 +245,7 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
         type="text"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search player by ID, name, or @username..."
+        placeholder="Search player by ID, name, @username, or inviter ID..."
         className="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
       />
 
@@ -218,6 +253,7 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
         {([
           ['all', 'All'],
           ['online', '● Online'],
+          ['referrers', '👥 Referrers'],
           ['all_free', '👑 All Free'],
           ['red', '🔴 Multi-Acct'],
           ['yellow', '🟡 Same Net'],
@@ -281,90 +317,243 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
         <div className="py-10 flex justify-center"><Loader2 size={22} className="animate-spin text-blue-400" /></div>
       ) : (
         <div className="space-y-2">
-          {visible.map((p) => (
-            <div key={p.id} className="p-3 rounded-xl bg-slate-900/80 border border-white/10 space-y-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className={`w-2 h-2 rounded-full ${p.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
-                <span className="text-xs font-bold text-white">{p.firstName} ({p.username})</span>
-                <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold uppercase border ${p.flag === 'red' ? 'bg-red-500/20 text-red-300 border-red-500/40' : p.flag === 'yellow' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'}`}>
-                  {p.flag === 'red'
-                    ? `🔴 RED (${p.deviceAccounts} dev${p.sharedWalletAccounts > 0 ? ` / ${p.sharedWalletAccounts} wal` : ''})`
-                    : p.flag === 'yellow'
-                    ? `🟡 YELLOW (${p.ipAccounts} net)`
-                    : '🟢 GREEN'}
-                </span>
-                {p.isVerified && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">✓ Wallet</span>}
-                {p.isAllFree && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/50 font-mono font-bold">👑 ALL FREE</span>}
+          {visible.map((p) => {
+            const refCount = Number(p.referralCount || 0);
+            const isExpanded = expandedRefId === p.id;
+            const refList = refCache[p.id] || [];
+            const isLoadingRefs = loadingRefId === p.id;
+
+            return (
+              <div key={p.id} className="p-3 rounded-xl bg-slate-900/80 border border-white/10 space-y-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className={`w-2 h-2 rounded-full ${p.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
+                  <span className="text-xs font-bold text-white">{p.firstName || 'Player'} {p.username ? `(@${p.username})` : ''}</span>
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold uppercase border ${p.flag === 'red' ? 'bg-red-500/20 text-red-300 border-red-500/40' : p.flag === 'yellow' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'}`}>
+                    {p.flag === 'red'
+                      ? `🔴 RED (${p.deviceAccounts} dev${p.sharedWalletAccounts > 0 ? ` / ${p.sharedWalletAccounts} wal` : ''})`
+                      : p.flag === 'yellow'
+                      ? `🟡 YELLOW (${p.ipAccounts} net)`
+                      : '🟢 GREEN'}
+                  </span>
+                  {p.isVerified && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">✓ Wallet</span>}
+                  {p.isAllFree && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/50 font-mono font-bold">👑 ALL FREE</span>}
                   {p.isPayoutFrozen && <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono font-bold">❄️ FROZEN</span>}
-                {p.isBanned && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
-              </div>
+                  {p.isBanned && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
+                </div>
 
-              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-slate-950/60 border border-white/5 rounded-lg px-2.5 py-1.5">
-                <div><span className="text-slate-400">GRAM:</span> <span className="text-blue-300 font-bold">{p.tonBalance ?? 0}</span></div>
-                <div><span className="text-slate-400">MINED NC:</span> <span className="text-emerald-300 font-bold">{p.minedNcBalance ?? 0}</span></div>
-                <div><span className="text-slate-400">FUEL NC:</span> <span className="text-amber-300 font-bold">{p.ncBalance ?? 0}</span></div>
-              </div>
+                <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-slate-950/60 border border-white/5 rounded-lg px-2.5 py-1.5">
+                  <div><span className="text-slate-400">GRAM:</span> <span className="text-blue-300 font-bold">{p.tonBalance ?? 0}</span></div>
+                  <div><span className="text-slate-400">MINED NC:</span> <span className="text-emerald-300 font-bold">{p.minedNcBalance ?? 0}</span></div>
+                  <div><span className="text-slate-400">FUEL NC:</span> <span className="text-amber-300 font-bold">{p.ncBalance ?? 0}</span></div>
+                </div>
 
-              <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
-                <span>ID: {p.id}</span><span>•</span>
-                <span>{p.isOnline ? '🟢 Online now' : `Last: ${formatLastOnline(p.lastOnline)}`}</span><span>•</span>
-                <span>Time: {formatOnlineDuration(p.onlineSeconds)}</span>
-                {p.warningCount > 0 && <span className="text-amber-400">• ⚠ {p.warningCount}</span>}
-              </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono bg-slate-950/50 border border-white/5 rounded-lg px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 text-purple-300">
+                    <Users size={11} className="shrink-0 text-purple-400" />
+                    <span className="text-slate-400">REFERRED:</span>
+                    <span className="font-bold text-purple-200">{refCount}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-sky-300">
+                    <Calendar size={11} className="shrink-0 text-sky-400" />
+                    <span className="text-slate-400">JOINED:</span>
+                    <span className="font-bold text-sky-200">{formatJoinedDate(p.joinedAt)}</span>
+                  </div>
+                  {p.referredBy && (
+                    <div className="col-span-2 pt-1 border-t border-white/5 flex items-center justify-between gap-2 text-[10px]">
+                      <span className="text-slate-400 truncate">
+                        Invited by: <span className="text-slate-200 font-bold">{p.referredByName || p.referredBy}</span> ({p.referredBy})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSearch(String(p.referredBy))}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-white/10 text-[9px] shrink-0"
+                      >
+                        Find Inviter
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  disabled={actingId === p.id}
-                  onClick={() => { setDmTarget(p); setDmText(''); }}
-                  className="py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1"
-                >
-                  <MessageSquare size={12} /> DM
-                </button>
-                <button
-                  disabled={actingId === p.id}
-                  onClick={() => toggleFreeze(p.id, p.firstName, Boolean(p.isPayoutFrozen))}
-                  className={`py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isPayoutFrozen ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-200' : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'}`}
-                >
-                  <Snowflake size={12} /> {p.isPayoutFrozen ? 'Unfrz' : 'Freeze'}
-                </button>
-                <button
-                  disabled={actingId === p.id}
-                  onClick={() => warn(p.id, p.firstName)}
-                  className="py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1"
-                >
-                  <AlertTriangle size={12} /> Warn
-                </button>
-                <button
-                  disabled={actingId === p.id}
-                  onClick={() => toggleBan(p.id, p.firstName, Boolean(p.isBanned))}
-                  className={`py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isBanned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-red-500/15 border-red-500/40 text-red-300'}`}
-                >
-                  <Ban size={12} /> {p.isBanned ? 'Unban' : 'Ban'}
-                </button>
-              </div>
+                <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
+                  <span>ID: {p.id}</span><span>•</span>
+                  <span>{p.isOnline ? '🟢 Online now' : `Last: ${formatLastOnline(p.lastOnline)}`}</span><span>•</span>
+                  <span>Time: {formatOnlineDuration(p.onlineSeconds)}</span>
+                  {p.warningCount > 0 && <span className="text-amber-400">• ⚠ {p.warningCount}</span>}
+                </div>
 
-              <button
-                disabled={actingId === p.id}
-                onClick={() => toggleAllFree(p.id, p.firstName, Boolean(p.isAllFree))}
-                className={`w-full py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1.5 border ${
-                  p.isAllFree
-                    ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
-                    : 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
-                }`}
-              >
-                <Crown size={12} /> {p.isAllFree ? '👑 All Free ACTIVE (Click to Restore Rules)' : '👑 Make All Free (Remove All Limits & Rules)'}
-              </button>
-              {(p.deviceAccounts > 1 || p.sharedWalletAccounts > 0) && !p.isBanned && (
+                <button
+                  type="button"
+                  onClick={() => toggleReferrals(p.id)}
+                  className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-between border transition-colors ${
+                    isExpanded
+                      ? 'bg-purple-500/25 border-purple-400/50 text-purple-100'
+                      : refCount > 0
+                      ? 'bg-purple-500/15 border-purple-500/35 text-purple-200 hover:bg-purple-500/25'
+                      : 'bg-slate-800/70 border-white/10 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Users size={12} />
+                    Referred Accounts ({refCount})
+                  </span>
+                  {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+
+                {isExpanded && (
+                  <div className="rounded-xl bg-slate-950/90 border border-purple-500/30 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-purple-300 border-b border-white/10 pb-1.5">
+                      <span>REFERRED BY {p.firstName || p.id} ({refCount})</span>
+                      {!isLoadingRefs && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setLoadingRefId(p.id);
+                            try {
+                              const res = await api.getAdminPlayerReferrals(p.id);
+                              setRefCache((prev) => ({ ...prev, [p.id]: res.referrals || [] }));
+                            } catch (err) {
+                              onFeedback({ type: 'error', text: (err as Error).message || 'Failed to refresh referrals' });
+                            } finally {
+                              setLoadingRefId(null);
+                            }
+                          }}
+                          className="text-slate-400 hover:text-white flex items-center gap-1"
+                        >
+                          <RefreshCw size={10} /> Refresh
+                        </button>
+                      )}
+                    </div>
+
+                    {isLoadingRefs ? (
+                      <div className="py-4 flex justify-center">
+                        <Loader2 size={16} className="animate-spin text-purple-400" />
+                      </div>
+                    ) : refList.length === 0 ? (
+                      <div className="py-3 text-center text-[11px] font-mono text-slate-500">
+                        No referred accounts found.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                        {refList.map((r: any) => (
+                          <div key={r.id} className="p-2 rounded-lg bg-slate-900/90 border border-white/10 space-y-1">
+                            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${r.isOnline ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+                                <span className="text-[11px] font-bold text-white truncate">
+                                  {r.firstName || 'Player'} {r.username ? `(@${r.username})` : ''}
+                                </span>
+                                {r.isVerified && <span className="text-[9px] px-1 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">✓ Wallet</span>}
+                                {r.isBanned && <span className="text-[9px] px-1 py-0.5 rounded bg-red-600 text-white font-mono">BANNED</span>}
+                                {r.sameDeviceAsReferrer && (
+                                  <span className="text-[9px] px-1 py-0.5 rounded bg-red-500/25 border border-red-500/40 text-red-300 font-mono font-bold">
+                                    🔴 Same Device
+                                  </span>
+                                )}
+                                {!r.sameDeviceAsReferrer && r.sameIpAsReferrer && (
+                                  <span className="text-[9px] px-1 py-0.5 rounded bg-amber-500/25 border border-amber-500/40 text-amber-300 font-mono font-bold">
+                                    🟡 Same IP
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
+                              <span>ID: {r.id}</span>
+                              <span>•</span>
+                              <span className="text-sky-300">Joined: {formatJoinedDate(r.joinedAt)}</span>
+                              <span>•</span>
+                              <span>{r.isOnline ? '🟢 Online' : `Last: ${formatLastOnline(r.lastOnline)}`}</span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <div className="text-[10px] font-mono text-slate-300 flex items-center gap-2.5 flex-wrap">
+                                <span>GRAM: <strong className="text-blue-300">{r.tonBalance}</strong></span>
+                                <span>MINED: <strong className="text-emerald-300">{r.minedNcBalance}</strong></span>
+                                <span>FUEL: <strong className="text-amber-300">{r.ncBalance}</strong></span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setSearch(String(r.id))}
+                                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-[9px] font-mono flex items-center gap-1"
+                                >
+                                  <Search size={9} /> Inspect
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actingId === r.id}
+                                  onClick={() => toggleBan(r.id, r.firstName || r.id, Boolean(r.isBanned))}
+                                  className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${
+                                    r.isBanned
+                                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                      : 'bg-red-500/15 border-red-500/40 text-red-300'
+                                  }`}
+                                >
+                                  {r.isBanned ? 'Unban' : 'Ban'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    disabled={actingId === p.id}
+                    onClick={() => { setDmTarget(p); setDmText(''); }}
+                    className="py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1"
+                  >
+                    <MessageSquare size={12} /> DM
+                  </button>
+                  <button
+                    disabled={actingId === p.id}
+                    onClick={() => toggleFreeze(p.id, p.firstName, Boolean(p.isPayoutFrozen))}
+                    className={`py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isPayoutFrozen ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-200' : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'}`}
+                  >
+                    <Snowflake size={12} /> {p.isPayoutFrozen ? 'Unfrz' : 'Freeze'}
+                  </button>
+                  <button
+                    disabled={actingId === p.id}
+                    onClick={() => warn(p.id, p.firstName)}
+                    className="py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold flex items-center justify-center gap-1"
+                  >
+                    <AlertTriangle size={12} /> Warn
+                  </button>
+                  <button
+                    disabled={actingId === p.id}
+                    onClick={() => toggleBan(p.id, p.firstName, Boolean(p.isBanned))}
+                    className={`py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 border ${p.isBanned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-red-500/15 border-red-500/40 text-red-300'}`}
+                  >
+                    <Ban size={12} /> {p.isBanned ? 'Unban' : 'Ban'}
+                  </button>
+                </div>
+
                 <button
                   disabled={actingId === p.id}
-                  onClick={() => banCluster(p.id, p.firstName)}
-                  className="w-full py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 border border-red-400/50 text-white text-[11px] font-mono font-bold flex items-center justify-center gap-1.5"
+                  onClick={() => toggleAllFree(p.id, p.firstName, Boolean(p.isAllFree))}
+                  className={`w-full py-1.5 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1.5 border ${
+                    p.isAllFree
+                      ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
+                      : 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
+                  }`}
                 >
-                  <Flame size={12} /> Ban Entire Linked Multi-Account Cluster
+                  <Crown size={12} /> {p.isAllFree ? '👑 All Free ACTIVE (Click to Restore Rules)' : '👑 Make All Free (Remove All Limits & Rules)'}
                 </button>
-              )}
-            </div>
-          ))}
+                {(p.deviceAccounts > 1 || p.sharedWalletAccounts > 0) && !p.isBanned && (
+                  <button
+                    disabled={actingId === p.id}
+                    onClick={() => banCluster(p.id, p.firstName)}
+                    className="w-full py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 border border-red-400/50 text-white text-[11px] font-mono font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Flame size={12} /> Ban Entire Linked Multi-Account Cluster
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
