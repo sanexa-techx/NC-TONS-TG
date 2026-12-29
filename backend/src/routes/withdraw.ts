@@ -107,7 +107,7 @@ export async function getFriendInvitationGate(client: any, userId: number | stri
   }
 
   const referredRes = await client.query(
-    `SELECT DISTINCT u.id::TEXT as id, u.is_banned, u.risk_score, u.primary_device_hash, (EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.user_id = u.id) OR EXISTS (SELECT 1 FROM user_daily_ads uda WHERE uda.user_id = u.id AND (COALESCE(uda.monetag_count, 0) + COALESCE(uda.adsgram_count, 0)) > 0) OR (u.last_seen_at IS NOT NULL AND (COALESCE(u.nc_balance, 0) > 500 OR COALESCE(u.ton_balance, 0) > 0))) AS is_active_friend
+    `SELECT DISTINCT u.id::TEXT as id, u.is_banned, u.risk_score, u.primary_device_hash, (EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.user_id = u.id) OR EXISTS (SELECT 1 FROM user_daily_ads uda WHERE uda.user_id = u.id AND (COALESCE(uda.monetag_count, 0) + COALESCE(uda.adsgram_count, 0)) > 0) OR (u.last_seen_at IS NOT NULL AND (COALESCE(u.mined_nc_balance, 0) > 0 OR COALESCE(u.ton_balance, 0) > 0 OR COALESCE(u.nc_balance, 0) > 2000))) AS is_active_friend
      FROM users u
      WHERE u.id != $1
        AND (u.referred_by = $1 OR EXISTS (
