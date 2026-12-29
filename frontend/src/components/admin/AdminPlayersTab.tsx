@@ -348,10 +348,10 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono bg-slate-950/50 border border-white/5 rounded-lg px-2.5 py-1.5">
-                  <div className="flex items-center gap-1.5 text-purple-300">
+                  <div className="flex items-center gap-1.5 text-purple-300 flex-wrap">
                     <Users size={11} className="shrink-0 text-purple-400" />
                     <span className="text-slate-400">REFERRED:</span>
-                    <span className="font-bold text-purple-200">{refCount}</span>
+                    <span className="font-bold text-purple-200">{refCount}</span> <span className={`text-[9px] px-1 py-0.5 rounded font-mono font-bold ${Number(p.validReferralCount || 0) >= 3 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-slate-800 text-slate-300 border border-white/10'}`}>Valid {Number(p.validReferralCount || 0)}/3</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-sky-300">
                     <Calendar size={11} className="shrink-0 text-sky-400" />
@@ -454,6 +454,11 @@ export const AdminPlayersTab: React.FC<{ onFeedback: (fb: { type: 'success' | 'e
                                     🟡 Same IP
                                   </span>
                                 )}
+{r.isActiveFriend === false && (
+<span className="text-[9px] px-1 py-0.5 rounded bg-slate-700/80 border border-slate-500/40 text-slate-300 font-mono font-bold">
+⏳ Inactive
+</span>
+)}
                               </div>
                             </div>
 
